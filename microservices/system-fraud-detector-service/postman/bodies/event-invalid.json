@@ -1,0 +1,12 @@
+{
+  "eventType": "TRANSACTION_AUTHORIZED",
+  "occurredAt": "2026-10-31T14:45:00Z",
+  "transactionId": "a1b2c3d4-0000-4000-8000-000000000004",
+  "accountId": "ACC-000999",
+  "transactionType": "TRANSFER",
+  "amount": -50.00,
+  "currency": "USD",
+  "originCountry": "GT",
+  "destinationCountry": "MX",
+  "description": "Evento sin eventId y con amount negativo: debe terminar en la DLQ"
+}

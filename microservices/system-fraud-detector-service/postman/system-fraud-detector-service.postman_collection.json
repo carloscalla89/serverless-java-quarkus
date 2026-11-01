@@ -1,0 +1,373 @@
+{
+  "info": {
+    "_postman_id": "8f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
+    "name": "system-fraud-detector-service",
+    "description": "API REST del detector de fraude. Ejecutar las carpetas en orden: 00 - Health, 01 - Alerts, 02 - Errors. La carpeta 01 encadena automáticamente `alertId` desde el primer elemento del listado.\n\nLos eventos Kafka no se publican desde Postman: usar `script/send-sample-events.sh`, que lee los JSON de `postman/bodies/`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Genera un traceparent W3C por request para probar la propagación de la traza",
+          "const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');",
+          "pm.variables.set('traceparent', `00-${hex(32)}-${hex(16)}-01`);"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082/mitocode/api/v1/system/fraud-detector-service" },
+    { "key": "alertId", "value": "" },
+    { "key": "accountId", "value": "ACC-000123" },
+    { "key": "page", "value": "1" },
+    { "key": "size", "value": "10" },
+    { "key": "status", "value": "OPEN" },
+    { "key": "traceparent", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00 - Health",
+      "item": [
+        {
+          "name": "Liveness",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y UP', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/q/health/live"
+          },
+          "response": []
+        },
+        {
+          "name": "Readiness",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y UP', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/q/health/ready"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Alerts",
+      "item": [
+        {
+          "name": "Listar alertas (paginado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y contrato paginado', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.statusCode).to.eql(200);",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    pm.expect(body).to.have.property('currentPage');",
+                  "    pm.expect(body).to.have.property('totalPages');",
+                  "    pm.expect(body).to.have.property('totalElements');",
+                  "});",
+                  "// Encadena el primer id para los requests de detalle y cambio de estado",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.length) {",
+                  "    pm.collectionVariables.set('alertId', body.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts?page={{page}}&size={{size}}&status={{status}}&accountId={{accountId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["alerts"],
+              "query": [
+                { "key": "page", "value": "{{page}}" },
+                { "key": "size", "value": "{{size}}" },
+                { "key": "status", "value": "{{status}}" },
+                { "key": "accountId", "value": "{{accountId}}" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar alertas (sin filtros)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.length) {",
+                  "    pm.collectionVariables.set('alertId', body.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/alerts"
+          },
+          "response": []
+        },
+        {
+          "name": "Detalle de alerta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y contrato individual', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.statusCode).to.eql(200);",
+                  "    pm.expect(body.data.id).to.be.a('string');",
+                  "    // Un recurso individual no muestra paginación",
+                  "    pm.expect(body).to.not.have.property('currentPage');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/alerts/{{alertId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Cambiar estado a ACKNOWLEDGED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y estado ACKNOWLEDGED', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql('ACKNOWLEDGED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACKNOWLEDGED\"\n}"
+            },
+            "url": "{{baseUrl}}/alerts/{{alertId}}/status"
+          },
+          "response": []
+        },
+        {
+          "name": "Cambiar estado a DISMISSED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y estado DISMISSED', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql('DISMISSED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DISMISSED\"\n}"
+            },
+            "url": "{{baseUrl}}/alerts/{{alertId}}/status"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Errors",
+      "item": [
+        {
+          "name": "page=0 devuelve 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 con contrato de error', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(400);",
+                  "    pm.expect(body.errors).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/alerts?page=0"
+          },
+          "response": []
+        },
+        {
+          "name": "size=101 devuelve 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 con contrato de error', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(400);",
+                  "    pm.expect(body.errors).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/alerts?size=101"
+          },
+          "response": []
+        },
+        {
+          "name": "id inexistente devuelve 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 con contrato de error', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(404);",
+                  "    pm.expect(body.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" }
+            ],
+            "url": "{{baseUrl}}/alerts/00000000-0000-0000-0000-000000000000"
+          },
+          "response": []
+        },
+        {
+          "name": "cambiar estado a OPEN devuelve 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 con contrato de error', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "traceparent", "value": "{{traceparent}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"OPEN\"\n}"
+            },
+            "url": "{{baseUrl}}/alerts/{{alertId}}/status"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Kafka events (referencia)",
+      "description": "Postman no publica en Kafka. Para inyectar eventos usar `script/send-sample-events.sh`, que lee los payloads de `postman/bodies/`: event-high-amount.json, event-international-transfer.json, event-normal-transaction.json y event-invalid.json (este último termina en la DLQ).",
+      "item": []
+    }
+  ]
+}

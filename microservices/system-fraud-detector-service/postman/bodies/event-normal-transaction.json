@@ -1,0 +1,15 @@
+{
+  "eventId": "2b2d8a3a-8c6a-4c3a-9c5f-4b8f3e0d9c32",
+  "eventType": "TRANSACTION_AUTHORIZED",
+  "occurredAt": "2026-10-31T14:40:00Z",
+  "transactionId": "a1b2c3d4-0000-4000-8000-000000000003",
+  "accountId": "ACC-000456",
+  "customerId": "CUS-00012",
+  "transactionType": "PAYMENT",
+  "amount": 250.00,
+  "currency": "USD",
+  "originCountry": "GT",
+  "destinationCountry": "GT",
+  "channel": "POS",
+  "description": "Pago en supermercado"
+}

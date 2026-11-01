@@ -1,0 +1,15 @@
+{
+  "eventId": "0f0b6f1e-6a4e-4a1e-9a3f-2f6d1c8b7a10",
+  "eventType": "TRANSACTION_AUTHORIZED",
+  "occurredAt": "2026-10-31T14:32:10Z",
+  "transactionId": "a1b2c3d4-0000-4000-8000-000000000001",
+  "accountId": "ACC-000123",
+  "customerId": "CUS-00045",
+  "transactionType": "TRANSFER",
+  "amount": 6500.00,
+  "currency": "USD",
+  "originCountry": "GT",
+  "destinationCountry": "GT",
+  "channel": "ONLINE",
+  "description": "Pago a proveedor nacional"
+}

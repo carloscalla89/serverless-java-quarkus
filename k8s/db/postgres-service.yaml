@@ -1,0 +1,33 @@
+# Service estable para los clientes (la app usa postgres-fraud.databases.svc.cluster.local)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-fraud
+  namespace: databases
+  labels:
+    app: postgres-fraud
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres-fraud
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+# Headless: el StatefulSet la usa para el DNS estable del pod (postgres-fraud-0)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-fraud-headless
+  namespace: databases
+  labels:
+    app: postgres-fraud
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-fraud
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

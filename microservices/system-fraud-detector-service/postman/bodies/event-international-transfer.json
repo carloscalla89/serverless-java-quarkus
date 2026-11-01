@@ -1,0 +1,15 @@
+{
+  "eventId": "1a1c7f2f-7b5f-4b2f-8b4e-3a7e2d9c8b21",
+  "eventType": "TRANSACTION_AUTHORIZED",
+  "occurredAt": "2026-10-31T14:35:00Z",
+  "transactionId": "a1b2c3d4-0000-4000-8000-000000000002",
+  "accountId": "ACC-000777",
+  "customerId": "CUS-00099",
+  "transactionType": "TRANSFER",
+  "amount": 1200.00,
+  "currency": "USD",
+  "originCountry": "GT",
+  "destinationCountry": "US",
+  "channel": "ONLINE",
+  "description": "Transferencia a cuenta en Estados Unidos"
+}
