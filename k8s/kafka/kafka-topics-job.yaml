@@ -24,6 +24,10 @@ spec:
                 sleep 3
               done
               /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
-                --topic fraud.transactions.v1 --partitions 3 --replication-factor 1
+                --topic fraud.transactions.v1.jvm --partitions 3 --replication-factor 1
               /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
-                --topic fraud.transactions.v1.dlq --partitions 1 --replication-factor 1
+                --topic fraud.transactions.v1.jvm.dlq --partitions 1 --replication-factor 1
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+                --topic fraud.transactions.v1.native --partitions 3 --replication-factor 1
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+                --topic fraud.transactions.v1.native.dlq --partitions 1 --replication-factor 1

@@ -1,14 +1,12 @@
-# Configuración de la app. Los DNS van con el namespace completo porque
-# Postgres vive en "database" y Kafka en "kafka".
+# Configuración de la app, compartida por las variantes jvm y native.
+# El DNS va con el namespace completo porque Postgres vive en "databases".
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: fraud-detector-config
   namespace: apps
 data:
-  KAFKA_BOOTSTRAP_SERVERS: "kafka.kafka.svc.cluster.local:9092"
-  TRANSACTIONS_TOPIC: "fraud.transactions.v1"
   QUARKUS_DATASOURCE_JDBC_URL: "jdbc:postgresql://postgres-fraud.databases.svc.cluster.local:5432/fraud-detector-db"
   FRAUD_RULES_HIGH_AMOUNT_THRESHOLD: "5000"
   FRAUD_RULES_INTERNATIONAL_TRANSFER_HOME_COUNTRY: "GT"
-  QUARKUS_HTTP_ROOT_PATH: "/mitocode/api/v1/system/fraud-detector-service"
+  QUARKUS_HTTP_ROOT_PATH: "/api/v1/system/fraud-detector-service"
