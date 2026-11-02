@@ -2,24 +2,28 @@
 
 ## Qué es
 
-Microservicio Quarkus 3.40.1.1 (Java 21) que consume eventos de transacciones desde
-Apache Kafka (`fraud.transactions.v1`), evalúa reglas de fraude configurables y
-persiste alertas en PostgreSQL (`fraud-detector-db`, tabla `fraud_alert`).
-Arquitectura: Clean Architecture + Hexagonal (puertos en `domain`, adaptadores en
-`infrastructure`).
+Microservicio Quarkus 3.40.1.1 (Java 21) **request-driven**: recibe transacciones por
+HTTP (`POST /transactions/evaluate`), evalúa reglas de fraude configurables y persiste
+alertas en PostgreSQL (`fraud-detector-db`, tabla `fraud_alert`). También expone REST de
+consulta. Arquitectura: Clean Architecture + Hexagonal (puertos en `domain`, adaptadores
+en `infrastructure`).
+
+> **Nota (PoC Knative Serving):** la ingesta por Kafka se retiró del servicio para
+> desplegarlo como **Knative Service** con scale-to-zero. La infraestructura Kafka de
+> kind (`k8s/kafka/`) se conserva, pero el microservicio ya no la consume. El plan de la
+> migración está en `PLAN-KNATIVE.md` (raíz del repo).
 
 ## Layout
 
 ```
-src/main/java/com/mitocode/system/frauddetectorservice/
+src/main/java/com/system/frauddetectorservice/
 ├── domain/
 │   ├── model/        records y enums, sin framework
 │   ├── service/      puertos (FraudAlertRepository), FraudRule, FraudRuleEngine, rules/
 │   └── dto/          contratos (TransactionEventDto, FraudAlertDto, GenericResponseDto, ErrorResponseDto)
 ├── application/      EvaluateTransactionUseCase, GetFraudAlertsUseCase
 └── infrastructure/
-    ├── input/kafka/  TransactionEventConsumer (@Incoming + @Blocking), TraceHeaderExtractor
-    ├── input/rest/   FraudAlertResource
+    ├── input/rest/   FraudAlertResource (consulta) y TransactionEvaluationResource (ingesta)
     ├── output/persistence/  FraudAlertEntity, FraudAlertPanacheRepository, FraudAlertPersistenceAdapter
     ├── exception/    ConstraintViolation / WebApplication / Generic mappers
     ├── filter/       RequestResponseLoggingFilter ([START]/[END] + traceparent a MDC)
@@ -32,29 +36,27 @@ Reglas de dependencias: `domain` no conoce a nadie; `application` solo depende d
 ## Decisiones que no se reabren
 
 - Respuestas exitosas: `GenericResponseDto<T>`; errores: `ErrorResponseDto` vía mappers.
+- Ingesta: `POST /transactions/evaluate` responde **201** cuando crea alertas nuevas y
+  **200** con `data: []` cuando no dispara reglas (o el evento ya se procesó).
 - Flyway es dueño del esquema (`schema-management.strategy=none`).
-- Idempotencia: `UNIQUE (event_id, rule_code)` + `INSERT ... ON CONFLICT DO NOTHING`.
-- Consumidor síncrono con `@Blocking` (Panache es bloqueante; nunca event loop).
-- `@Transactional` solo en métodos de escritura del adaptador, nunca en el consumidor.
-- Evento inválido o no deserializable → reintentos y DLQ `fraud.transactions.v1.dlq`.
-  La DLQ usa `TransactionEventSerializer` para conservar el JSON del payload.
-- `@Incoming` que consume `Message<T>` debe devolver `CompletionStage`; `@Blocking`
-  fuerza worker thread (Panache es bloqueante).
-- `ObjectMapperDeserializer`/`ObjectMapperSerializer` requieren subclases con el tipo
-  concreto (`TransactionEventDeserializer`/`TransactionEventSerializer`).
+- Idempotencia: `UNIQUE (event_id, rule_code)` + `INSERT ... ON CONFLICT DO NOTHING`
+  (un reintento HTTP del mismo evento no duplica alertas).
+- El resource no calcula: valida con Bean Validation (`@Valid`) y delega en el caso de uso.
+- `@Transactional` solo en métodos de escritura del adaptador de persistencia.
+- `traceId` se extrae del header W3C `traceparent` en `TransactionEvaluationResource`;
+  `RequestResponseLoggingFilter` lo refleja en MDC/logs.
 - Paginación 1-based, `size` default 10, máximo 100.
 - Columnas `snake_case` mapeadas con `@Column(name = ...)`; usar `VARCHAR`, no `CHAR`
   (Hibernate valida `varchar` y falla contra `bpchar`).
-- En scripts con `kubectl exec` desde Git Bash: `MSYS_NO_PATHCONV=1` y el delimitador
-  de headers de `kafka-console-producer` es TAB, no `|`.
-- Sin suite de tests automatizados: verificación manual con Postman/SQL/scripts.
+- Sin suite de tests automatizados: verificación manual con Postman/curl/SQL/scripts.
 
 ## Endpoints
 
-Base: `/mitocode/api/v1/system/fraud-detector-service`
+Base: `/api/v1/system/fraud-detector-service`
 
 | Método | Ruta | Descripción |
 |---|---|---|
+| POST | `/transactions/evaluate` | Evalúa una transacción; **201** con alertas nuevas, **200** sin fraude |
 | GET | `/alerts?page=1&size=10&status=OPEN&accountId=` | Listado paginado |
 | GET | `/alerts/{id}` | Detalle |
 | PATCH | `/alerts/{id}/status` | `ACKNOWLEDGED` o `DISMISSED` (no `OPEN`) |
@@ -68,27 +70,41 @@ Base: `/mitocode/api/v1/system/fraud-detector-service`
 | `fraud.rules.high-amount.currency` | USD |
 | `fraud.rules.international-transfer.home-country` | GT |
 | `fraud.rules.velocity.enabled` | false |
-| `mp.messaging.incoming.transactions-in.topic` | fraud.transactions.v1 |
-| `mp.messaging.incoming.transactions-in.failure-strategy` | dead-letter-queue |
 
-En dev/test, Dev Services levanta PostgreSQL y Kafka automáticamente. En prod,
-datasource y bootstrap servers llegan por variables de entorno (ver
-`k8s/apps/configmap.yaml` y `k8s/apps/secret.yaml`).
+En dev el datasource apunta al PostgreSQL del cluster vía port-forward
+(`application-dev.properties`); en prod llega por variables de entorno (ver
+`k8s/apps/system-fraud-detector/shared/configmap.yaml` y `shared/secret.yaml`).
 
 ## Comandos
 
+Desde la raíz del módulo:
+
 ```bash
 ./mvnw package                          # compila y empaqueta
-./mvnw quarkus:dev                      # desarrollo con Dev Services
-bash script/build-jvm-image.sh          # imagen JVM
-bash script/build-native-image.sh       # imagen nativa (Mandrel 25)
-bash script/send-sample-events.sh       # publica eventos de ejemplo en kind
-bash script/port-forward-local.sh       # expone Kafka (localhost:9094) y Postgres (localhost:5432) del cluster
-bash script/port-forward-local-down.sh  # apaga esos port-forwards (libera 9094 y 5432)
+./mvnw quarkus:dev                      # dev apunta al Postgres del cluster vía port-forward-local.sh
+bash script/port-forward-local.sh       # expone Postgres (localhost:5432) del cluster
+bash script/port-forward-local-down.sh  # apaga ese port-forward (libera 5432)
 ```
+
+Desde la raíz del repo (build de imagen + kind load + despliegue como Knative Service):
+
+```bash
+bash scripts/infra/deploy.sh                                      # infra compartida (una vez)
+bash scripts/infra/install-knative.sh                             # Knative Serving + net-istio (una vez)
+bash scripts/apps/system-fraud-detector/build-and-load-image.sh [jvm|native]
+bash scripts/apps/system-fraud-detector/deploy-kind.sh [jvm|native]
+bash scripts/apps/system-fraud-detector/port-forward.sh [jvm|native] [puerto]   # gateway Istio
+```
+
+El acceso desde el host lleva el header `Host` del Knative Service, p. ej.
+`Host: system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io` (el plan de la
+migración está en `PLAN-KNATIVE.md` en la raíz del repo).
 
 ## Verificación manual
 
 1. `./mvnw package` compila.
-2. En kind (ver README raíz): health UP, eventos generan alertas, reenvío no
-   duplica, evento inválido va a la DLQ, Postman pasa Health → Alerts → Errors.
+2. En local (`quarkus:dev`): `POST /transactions/evaluate` con un evento de alto monto
+   devuelve 201 con la alerta; una transacción normal devuelve 200 con `data: []`; un
+   evento inválido devuelve 400 con `ErrorResponseDto`.
+3. En kind: `ksvc` `Ready`, health UP, alertas persistidas, reenvío sin duplicados
+   (con header `Host`), Postman pasa Health → Evaluate → Alerts → Errors.

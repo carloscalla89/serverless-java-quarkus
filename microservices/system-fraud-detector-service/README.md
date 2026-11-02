@@ -1,7 +1,12 @@
 # system-fraud-detector-service
 
-Microservicio Quarkus 3.40.1.1 (Java 21) que escucha el tópico de Kafka
-`fraud.transactions.v1`, evalúa reglas de fraude y registra alertas en PostgreSQL.
+Microservicio Quarkus 3.40.1.1 (Java 21) **request-driven**: recibe una transacción por
+HTTP (`POST /transactions/evaluate`), evalúa reglas de fraude y registra alertas en
+PostgreSQL. Expone además REST de consulta. El enfoque request-driven permite desplegarlo
+como Knative Service (scale-to-zero).
+
+> La ingesta por Kafka se retiró del servicio para simplificar el PoC de Knative Serving.
+> La infraestructura Kafka de kind se conserva, pero este microservicio ya no la consume.
 
 ## Reglas de negocio
 
@@ -13,37 +18,25 @@ Microservicio Quarkus 3.40.1.1 (Java 21) que escucha el tópico de Kafka
 
 ## Desarrollo local
 
-```bash
-./mvnw quarkus:dev
-```
-
-Dev Services levanta PostgreSQL y Kafka automáticamente; Flyway aplica la
-migración `V1__create_fraud_alert.sql` al arranque.
-
-API: `http://localhost:8080/mitocode/api/v1/system/fraud-detector-service`
-
-### Probar contra el cluster kind (sin Dev Services)
-
-Expone Kafka y Postgres del cluster en el host, y arranca el servicio apuntando
-a ellos:
+El perfil `dev` apunta al PostgreSQL del cluster kind vía port-forward; Dev Services no
+se levanta (ver `application-dev.properties`).
 
 ```bash
-bash script/port-forward-local.sh   # Kafka localhost:9094 + Postgres localhost:5432
-bash script/port-forward-local-down.sh   # apaga esos port-forwards (libera 9094 y 5432)
+bash script/port-forward-local.sh   # Postgres localhost:5432
 ```
 
 En otra terminal:
 
 ```bash
-./mvnw quarkus:dev \
-  -Dkafka.bootstrap.servers=localhost:9094 \
-  -Dmp.messaging.incoming.transactions-in.group.id=system-fraud-detector-service-local \
-  -Dquarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5432/fraud-detector-db \
-  -Dquarkus.datasource.username=fraud \
-  -Dquarkus.datasource.password=fraud-local-2026
+./mvnw quarkus:dev
 ```
 
-## Contrato del evento
+Flyway aplica la migración `V1__create_fraud_alert.sql` al arranque.
+`bash script/port-forward-local-down.sh` apaga el port-forward (libera 5432).
+
+API: `http://localhost:8080/api/v1/system/fraud-detector-service`
+
+## Contrato de la transacción (body del POST)
 
 ```json
 {
@@ -63,25 +56,36 @@ En otra terminal:
 }
 ```
 
-Eventos inválidos terminan en la DLQ `fraud.transactions.v1.dlq`.
+Obligatorios: `eventId`, `transactionId`, `accountId`, `transactionType`, `amount > 0`,
+`currency`, `occurredAt`. Una transacción inválida devuelve **400** con `ErrorResponseDto`.
 
 ## API REST
 
 | Método | Ruta | Descripción |
 |---|---|---|
+| POST | `/transactions/evaluate` | Evalúa la transacción: **201** con alertas nuevas, **200** con `data: []` si no hay fraude |
 | GET | `/alerts?page=1&size=10&status=OPEN&accountId=` | Listado paginado |
 | GET | `/alerts/{id}` | Detalle |
 | PATCH | `/alerts/{id}/status` | Cambiar a `ACKNOWLEDGED` o `DISMISSED` |
 
-Colección y entorno en `postman/` (ver `postman/README.md`).
+Colección `jconfGuate26` (carpeta `system-fraud-detector-service`) y entorno
+`jconfGuate26-env` en `postman/` (ver `postman/README.md`).
 
 ## Imágenes
 
+Desde la raíz del repo:
+
 ```bash
-bash script/build-jvm-image.sh      # docker/Dockerfile.jvm
-bash script/build-native-image.sh   # docker/Dockerfile.native (Mandrel 25)
+bash scripts/apps/system-fraud-detector/build-and-load-image.sh jvm     # docker/Dockerfile.jvm
+bash scripts/apps/system-fraud-detector/build-and-load-image.sh native  # docker/Dockerfile.native (Mandrel 25)
 ```
 
 ## Despliegue en kind
 
-Ver el README de la raíz del repositorio y `../../k8s/README.md`.
+Infra compartida: `bash scripts/infra/deploy.sh`; Knative Serving:
+`bash scripts/infra/install-knative.sh`; app:
+`bash scripts/apps/system-fraud-detector/deploy-kind.sh [jvm|native]` (Knative Service).
+Acceso desde el host: `bash scripts/apps/system-fraud-detector/port-forward.sh [jvm|native] [puerto]`
+con header `Host: system-fraud-detector-service-<variante>.apps.127.0.0.1.nip.io`.
+Ver el README de la raíz del repositorio, `../../k8s/README.md` y
+`../../PLAN-KNATIVE.md`.
