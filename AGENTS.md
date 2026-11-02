@@ -17,6 +17,19 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 
 - Docs, commits y comentarios en **español**.
 
+## Commits
+
+- **Un commit por cada cambio**, de forma automática: tras terminar una modificación se
+  commitea sin esperar a que el usuario lo pida.
+- **Nunca se hace `push`**: el push lo indica el usuario explícitamente (al cerrar un
+  bloque de trabajo o al preparar el agent build). Sin esa indicación, el commit se queda
+  en local.
+- Mensajes en **Conventional Commits** y en español (`feat:`, `fix:`, `refactor:`,
+  `docs:`, `chore:`, `ci:`), con alcance entre paréntesis cuando aplique
+  (`refactor(k8s): ...`). Los cambios incompatibles llevan `!` y `BREAKING CHANGE:`.
+- Cada commit incluye **solo los archivos del cambio en curso**; no se arrastran
+  cambios ajenos que ya estuvieran en el índice.
+
 ## Entorno y cluster
 
 - Despliegue en el cluster kind **`k8s-demos-cluster`** (sobreescrito con `KIND_CLUSTER_NAME`).
