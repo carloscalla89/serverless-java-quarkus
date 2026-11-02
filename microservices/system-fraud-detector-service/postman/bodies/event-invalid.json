@@ -8,5 +8,5 @@
   "currency": "USD",
   "originCountry": "GT",
   "destinationCountry": "MX",
-  "description": "Evento sin eventId y con amount negativo: debe terminar en la DLQ"
+  "description": "Transacción sin eventId y con amount negativo: el POST /transactions/evaluate debe devolver 400"
 }

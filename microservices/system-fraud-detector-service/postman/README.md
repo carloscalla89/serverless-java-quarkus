@@ -1,48 +1,63 @@
-# Postman — system-fraud-detector-service
+# Postman — jconfGuate26
 
 ## Contenido
 
 | Archivo | Uso |
 |---|---|
-| `system-fraud-detector-service.postman_collection.json` | Colección con Health, Alerts y Errors |
-| `system-fraud-detector-service-mitocode-env.postman_environment.json` | Entorno con `baseUrl` del Ingress de kind |
-| `bodies/` | Payloads de eventos Kafka y de cambios de estado (fuente única también para `script/send-sample-events.sh`) |
+| `system-fraud-detector-service.postman_collection.json` | Colección `jconfGuate26` con la carpeta `system-fraud-detector-service` (Health, Evaluate, Alerts, Errors) |
+| `system-fraud-detector-service-env.postman_environment.json` | Entorno `jconfGuate26-env` con `baseUrl` (gateway en `localhost:8080`) y `knativeHost` (FQDN del Knative Service) |
+| `bodies/` | Payloads de transacciones usados por `01 - Evaluate` (y fuente de los JSON de ejemplo) |
 
 ## Uso
 
-1. Importar la colección y el entorno en Postman.
-2. Seleccionar el entorno `system-fraud-detector-service-mitocode-env`.
-3. Ejecutar las carpetas en orden: `00 - Health`, `01 - Alerts`, `02 - Errors`.
-   - El request **Listar alertas** guarda el primer `id` en la variable `alertId`,
-     que usan el detalle y los cambios de estado.
+1. Importar la colección `jconfGuate26` y el entorno en Postman.
+2. Seleccionar el entorno `jconfGuate26-env`.
+3. Ejecutar las carpetas en orden, dentro de `system-fraud-detector-service`:
+   `00 - Health`, `01 - Evaluate`, `02 - Alerts`, `03 - Errors`.
+   - `01 - Evaluate` ejecuta `POST /transactions/evaluate` y guarda el primer `id`
+     de la alerta creada en la variable `alertId`, que usan el detalle y los
+     cambios de estado de `02 - Alerts`.
 4. Cada request envía un header `traceparent` generado en el pre-request script;
    el mismo `trace_id` aparece en los logs `[START]` / `[END]` del servicio.
+5. Knative (net-istio) enruta por el header **`Host`**. La colección lo agrega en el
+   pre-request script a partir de la variable `knativeHost` del entorno:
+   - jvm: `system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io`
+   - native: `system-fraud-detector-service-native.apps.127.0.0.1.nip.io`
 
-## Eventos Kafka
+   Si falta ese header, el gateway responde **404** (no hay VirtualService que
+   coincida). Para probar `native`, cambia `knativeHost` en el entorno.
 
-Postman no publica en Kafka. Para inyectar eventos:
+   > Si tu versión de Postman ignorara el header `Host` manual, la alternativa es
+   > poner el FQDN en la URL: `http://<knativeHost>:8080/...` (requiere que
+   > `*.127.0.0.1.nip.io` resuelva a `127.0.0.1` por DNS).
 
-```bash
-bash script/send-sample-events.sh
-```
+## Ingesta por HTTP (`POST /transactions/evaluate`)
+
+La ingesta ya no pasa por Kafka: el endpoint evalúa la transacción y responde
+**201** cuando crea alertas nuevas y **200** con `data: []` cuando no dispara reglas.
+Los bodies de `bodies/` se usan directamente en Postman:
 
 | Body | Resultado esperado |
 |---|---|
-| `event-high-amount.json` | Alerta `HIGH_AMOUNT` (6500 USD > 5000) |
-| `event-international-transfer.json` | Alerta `INTERNATIONAL_TRANSFER` (GT → US) |
-| `event-normal-transaction.json` | Sin alerta |
-| `event-invalid.json` | Mensaje en la DLQ `fraud.transactions.v1.dlq` |
+| `event-high-amount.json` | **201** + alerta `HIGH_AMOUNT` (6500 USD > 5000) |
+| `event-international-transfer.json` | **201** + alerta `INTERNATIONAL_TRANSFER` (GT → US) |
+| `event-normal-transaction.json` | **200** con `data: []` (sin alerta) |
+| `event-invalid.json` | **400** con `ErrorResponseDto` (falta `eventId` y `amount` negativo) |
+
+Reenviar el mismo evento no duplica alertas (`UNIQUE (event_id, rule_code)`): el
+segundo `POST` responde **200** con `data: []`.
 
 ## Entornos
 
-| Escenario | baseUrl |
-|---|---|
-| kind (port-forward: `bash script/port-forward.sh`) | `http://localhost:8082/mitocode/api/v1/system/fraud-detector-service` (default) |
-| `./mvnw quarkus:dev` | `http://localhost:8080/mitocode/api/v1/system/fraud-detector-service` |
+| Escenario | baseUrl | knativeHost |
+|---|---|---|
+| kind jvm (`port-forward.sh jvm`, default 8080) | `http://localhost:8080/api/v1/system/fraud-detector-service` | `system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io` |
+| kind native (`port-forward.sh native`) | `http://localhost:8080/api/v1/system/fraud-detector-service` | `system-fraud-detector-service-native.apps.127.0.0.1.nip.io` |
+| `./mvnw quarkus:dev` | `http://localhost:8080/api/v1/system/fraud-detector-service` | (vacío; no pasa por Istio) |
 
 ## Newman (opcional)
 
 ```bash
 npx newman run postman/system-fraud-detector-service.postman_collection.json \
-  -e postman/system-fraud-detector-service-mitocode-env.postman_environment.json
+  -e postman/system-fraud-detector-service-env.postman_environment.json
 ```

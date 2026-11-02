@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Apaga los port-forwards de Kafka y Postgres que abre port-forward-local.sh.
+# Apaga el port-forward de Postgres que abre port-forward-local.sh.
 #
-#   Kafka    : localhost:9094
 #   Postgres : localhost:5432
 #
 # En Windows usa `taskkill` porque `kill` de Git Bash no termina kubectl.exe
 # (deja el puerto ocupado con "Only one usage of each socket address").
 set -euo pipefail
 
-KAFKA_LOCAL_PORT="${KAFKA_LOCAL_PORT:-9094}"
 PG_LOCAL_PORT="${PG_LOCAL_PORT:-5432}"
 
 # Imprime los PIDs que escuchan en el puerto local indicado.
@@ -39,7 +37,6 @@ close_port() {
   done
 }
 
-echo "Apagando port-forwards de Kafka y Postgres..."
-close_port "$KAFKA_LOCAL_PORT"
+echo "Apagando port-forward de Postgres..."
 close_port "$PG_LOCAL_PORT"
-echo "Listo. Puertos ${KAFKA_LOCAL_PORT} y ${PG_LOCAL_PORT} liberados."
+echo "Listo. Puerto ${PG_LOCAL_PORT} liberado."
