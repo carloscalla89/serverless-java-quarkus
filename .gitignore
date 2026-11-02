@@ -1,0 +1,3 @@
+# Clave JSON de la Service Account usada por GitHub Actions.
+# Nunca debe commitearse: vive como secret GCP_SA_KEY en GitHub.
+gh-actions-key.json

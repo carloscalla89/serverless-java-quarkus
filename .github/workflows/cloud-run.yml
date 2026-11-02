@@ -1,0 +1,131 @@
+# =============================================================================
+# CI/CD de system-fraud-detector-service en Google Cloud Run.
+#
+# Un job por variante (jvm | native), independiente: construye la imagen con su
+# Dockerfile, la sube a Artifact Registry y despliega su propio Cloud Run Service
+# (system-fraud-detector-service-jvm / -native). Si una variante falla, la otra
+# sigue igualmente.
+#
+# Autenticación: Service Account de GCP con clave JSON en el secret GCP_SA_KEY.
+# Base de datos: PostgreSQL serverless (Neon) vía DB_URL / DB_USER / DB_PASSWORD.
+#
+# Ver CLOUDRUN.md (raíz del repo) para el paso a paso de configuración.
+# =============================================================================
+name: Cloud Run CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "microservices/system-fraud-detector-service/**"
+      - ".github/workflows/cloud-run.yml"
+  workflow_dispatch:
+
+# Evita despliegues solapados sobre la misma rama.
+concurrency:
+  group: cloud-run-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Configura estas dos variables en GitHub
+  # (Settings > Secrets and variables > Actions > Variables):
+  #   GCP_PROJECT_ID = tu project id de GCP
+  #   GCP_REGION     = us-central1 (o la que uses)
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+  AR_REPOSITORY: system-fraud-detector
+  IMAGE_NAME: system-fraud-detector-service
+  SERVICE_DIR: microservices/system-fraud-detector-service
+
+jobs:
+  build-and-deploy:
+    name: ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: jvm
+            dockerfile: docker/Dockerfile.jvm
+            cpu: "1"
+            memory: 512Mi
+          - variant: native
+            dockerfile: docker/Dockerfile.native
+            cpu: "1"
+            memory: 256Mi
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate configuration
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          test -n "${PROJECT_ID}" || { echo "::error::Falta la variable GCP_PROJECT_ID en GitHub."; exit 1; }
+          test -n "${GCP_SA_KEY}" || { echo "::error::Falta el secret GCP_SA_KEY en GitHub."; exit 1; }
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.SERVICE_DIR }}
+          file: ${{ env.SERVICE_DIR }}/${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ matrix.variant }}
+            ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ matrix.variant }}-${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.variant }}
+
+      # Se usa `gcloud run deploy` directo (en vez de la action deploy-cloudrun)
+      # para controlar el delimitador de --set-env-vars y evitar problemas con
+      # caracteres especiales en la URL/password de la BD.
+      - name: Deploy to Cloud Run
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          test -n "${DB_URL}" || { echo "::error::Falta el secret DB_URL en GitHub."; exit 1; }
+          test -n "${DB_USER}" || { echo "::error::Falta el secret DB_USER en GitHub."; exit 1; }
+          test -n "${DB_PASSWORD}" || { echo "::error::Falta el secret DB_PASSWORD en GitHub."; exit 1; }
+
+          gcloud run deploy "system-fraud-detector-service-${{ matrix.variant }}" \
+            --project="${PROJECT_ID}" \
+            --region="${REGION}" \
+            --platform=managed \
+            --image="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPOSITORY}/${IMAGE_NAME}:${{ matrix.variant }}-${GITHUB_SHA}" \
+            --port=8080 \
+            --cpu="${{ matrix.cpu }}" \
+            --memory="${{ matrix.memory }}" \
+            --min-instances=0 \
+            --max-instances=5 \
+            --allow-unauthenticated \
+            --set-env-vars="^~~^DB_URL=${DB_URL}~~DB_USER=${DB_USER}~~DB_PASSWORD=${DB_PASSWORD}" \
+            --startup-probe="httpGet.path=/api/v1/system/fraud-detector-service/q/health/ready,httpGet.port=8080,timeoutSeconds=3,periodSeconds=5,failureThreshold=30" \
+            --liveness-probe="httpGet.path=/api/v1/system/fraud-detector-service/q/health/live,httpGet.port=8080,timeoutSeconds=3,periodSeconds=30,failureThreshold=3" \
+            --quiet
+
+      - name: Show service URL
+        run: |
+          URL="$(gcloud run services describe "system-fraud-detector-service-${{ matrix.variant }}" \
+            --project="${PROJECT_ID}" --region="${REGION}" \
+            --format='value(status.url)')"
+          echo "### ${{ matrix.variant }}: ${URL}" >> "$GITHUB_STEP_SUMMARY"
+          echo "URL (${{ matrix.variant }}): ${URL}"
