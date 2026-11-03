@@ -6,3 +6,6 @@ gh-actions-key.json
 .env
 .env.*
 postgres-credentials.env
+
+# Configuración local del perfil dev: puede llevar credenciales, no se commitea.
+application-dev.properties
