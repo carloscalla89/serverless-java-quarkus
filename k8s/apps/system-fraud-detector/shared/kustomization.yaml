@@ -1,10 +1,13 @@
-# ConfigMap y Secret compartidos por las dos variantes Knative (jvm/native).
-# Ambos viven en el namespace `apps`, así que no hace falta duplicarlos con sufijo.
-# Se aplican una vez con `kubectl apply -k k8s/apps/system-fraud-detector/shared`
+# ConfigMap compartido por las dos variantes Knative (jvm/native).
+# Vive en el namespace `apps`, así que no hace falta duplicarlo con sufijo.
+# Se aplica con `kubectl apply -k k8s/apps/system-fraud-detector/shared`
 # (lo hace scripts/apps/system-fraud-detector/deploy-kind.sh).
+#
+# El Secret NO se gestiona aquí: sus valores reales (Neon) no se commitean y se
+# aplican aparte con scripts/apps/system-fraud-detector/apply-secrets.sh.
+# `secret.yaml` queda como plantilla de referencia.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
   - configmap.yaml
-  - secret.yaml

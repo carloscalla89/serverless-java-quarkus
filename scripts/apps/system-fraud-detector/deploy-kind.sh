@@ -19,8 +19,11 @@ case "$VARIANT" in
     ;;
 esac
 
-echo "==> ConfigMap + Secret compartidos (namespace apps)"
+echo "==> ConfigMap compartido (namespace apps)"
 kubectl apply -k "$ROOT_DIR/k8s/apps/system-fraud-detector/shared"
+
+echo "==> Secret con las credenciales de la BD (namespace apps)"
+bash "$ROOT_DIR/scripts/apps/system-fraud-detector/apply-secrets.sh"
 
 echo "==> Knative Service (namespace apps, variante: $VARIANT)"
 kubectl apply -k "$ROOT_DIR/k8s/apps/system-fraud-detector/overlays/$VARIANT"
