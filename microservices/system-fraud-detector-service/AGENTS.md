@@ -71,9 +71,12 @@ Base: `/api/v1/system/fraud-detector-service`
 | `fraud.rules.international-transfer.home-country` | GT |
 | `fraud.rules.velocity.enabled` | false |
 
-En dev el datasource apunta al PostgreSQL del cluster vía port-forward
-(`application-dev.properties`); en prod llega por variables de entorno (ver
-`k8s/apps/system-fraud-detector/shared/configmap.yaml` y `shared/secret.yaml`).
+En dev el datasource apunta al PostgreSQL serverless de **Neon** leyendo `DB_URL`,
+`DB_USER` y `DB_PASSWORD` del entorno (`application-dev.properties`); en kind/Cloud
+Run llega por variables de entorno (URL en
+`k8s/apps/system-fraud-detector/shared/configmap.yaml` y credenciales en el Secret
+`postgres-credentials`, que aplica
+`scripts/apps/system-fraud-detector/apply-secrets.sh`).
 
 ## Comandos
 
@@ -81,8 +84,9 @@ Desde la raíz del módulo:
 
 ```bash
 ./mvnw package                          # compila y empaqueta
-./mvnw quarkus:dev                      # dev apunta al Postgres del cluster vía port-forward-local.sh
-bash script/port-forward-local.sh       # expone Postgres (localhost:5432) del cluster
+export DB_URL=... DB_USER=... DB_PASSWORD=...   # credenciales de Neon (no se commitean)
+./mvnw quarkus:dev                      # dev apunta al PostgreSQL serverless (Neon)
+bash script/port-forward-local.sh       # (referencia) expone el Postgres de kind en localhost:5432
 bash script/port-forward-local-down.sh  # apaga ese port-forward (libera 5432)
 ```
 

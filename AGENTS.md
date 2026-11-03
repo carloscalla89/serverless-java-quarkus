@@ -90,6 +90,10 @@ bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gatewa
 - **Puertos/probes en Knative 1.23**: el `name` del puerto del contenedor debe ser vacío,
   `http1` o `h2c`; los probes deben usar el puerto **numérico 8080** (Knative renombra el
   puerto a `user-port` y no reescribe el `startupProbe` con nombre).
+- **Credenciales de la BD fuera del repo**: el ConfigMap lleva la URL de Neon (sin
+  credenciales) y el Secret `postgres-credentials` se aplica aparte con
+  `scripts/apps/system-fraud-detector/apply-secrets.sh` (lee `NEON_DB_USER` y
+  `NEON_DB_PASSWORD`). `shared/secret.yaml` es solo plantilla y kustomize no lo aplica.
 - **Persistencia**: los PVC `data-postgres-fraud-0` y `data-kafka-0` sobreviven a
   reinicios/redeploys de pods, pero no a `kind delete cluster`.
 - Postgres de este servicio está en el namespace **`databases`** (no `database`):
@@ -104,17 +108,19 @@ bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gatewa
   (carpeta `system-fraud-detector-service`: Health → Evaluate → Alerts → Errors,
   encadenando `alertId`; entorno `jconfGuate26-env`).
 
-## Desarrollo local contra el cluster (sin Dev Services)
+## Desarrollo local (datasource en Neon)
+
+El perfil `dev` apunta al PostgreSQL serverless de **Neon** leyendo las credenciales
+del entorno (no están en el repo):
 
 ```bash
-bash microservices/system-fraud-detector-service/script/port-forward-local.sh
-# expone Postgres (localhost:5432) del cluster
-
 cd microservices/system-fraud-detector-service
+export DB_URL="jdbc:postgresql://<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require"
+export DB_USER="neondb_owner"
+export DB_PASSWORD="<password>"
 ./mvnw quarkus:dev
 ```
 
-La conexión al Postgres del cluster ya está en `application-dev.properties`;
-`quarkus:dev` aplica el perfil `dev` solo, sin flags `-D`.
-Con estas propiedades Dev Services ya no se levanta: sin el port-forward activo no hay
-conexión a Postgres. Para soltarlo: `bash .../script/port-forward-local-down.sh`.
+`quarkus:dev` aplica el perfil `dev` solo, sin flags `-D`. Con `jdbc.url` definido,
+Dev Services no se levanta. El Postgres local de kind queda como referencia:
+`bash microservices/system-fraud-detector-service/script/port-forward-local.sh`.
