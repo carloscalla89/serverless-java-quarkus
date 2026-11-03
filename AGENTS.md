@@ -80,8 +80,8 @@ bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gatewa
   que forzar una nueva revisión (`build-and-load-image.sh` parchea `demo/restartedAt`).
 - **Sin `initContainers`**: Knative no los soporta por defecto; se retiró
   `wait-for-postgres` (Neon está siempre disponible).
-- **Cold start + Flyway**: cada scale-from-zero ejecuta Flyway (idempotente); el nativo
-  arranca en ms y la JVM en segundos.
+- **Cold start**: el esquema ya está migrado por el Flyway externo
+  (`scripts/db/migrate-neon.sh`); el nativo arranca en ms y la JVM en segundos.
 - **Imágenes locales + Knative**: Knative resuelve tag→digest contra el registry; con
   `kind load` y sin registry da `401` (`RevisionFailed`) ⇒ usar el prefijo
   **`kind.local/`** (incluido en `registries-skipping-tag-resolving`).

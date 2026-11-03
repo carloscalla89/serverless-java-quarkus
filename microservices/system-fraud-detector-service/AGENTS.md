@@ -38,7 +38,8 @@ Reglas de dependencias: `domain` no conoce a nadie; `application` solo depende d
 - Respuestas exitosas: `GenericResponseDto<T>`; errores: `ErrorResponseDto` vía mappers.
 - Ingesta: `POST /transactions/evaluate` responde **201** cuando crea alertas nuevas y
   **200** con `data: []` cuando no dispara reglas (o el evento ya se procesó).
-- Flyway es dueño del esquema (`schema-management.strategy=none`).
+- El esquema lo gestiona **Flyway externo** (`flyway/sql/` + `scripts/db/migrate-neon.sh`);
+  la app no migra (`schema-management.strategy=none`).
 - Idempotencia: `UNIQUE (event_id, rule_code)` + `INSERT ... ON CONFLICT DO NOTHING`
   (un reintento HTTP del mismo evento no duplica alertas).
 - El resource no calcula: valida con Bean Validation (`@Valid`) y delega en el caso de uso.

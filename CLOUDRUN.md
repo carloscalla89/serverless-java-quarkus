@@ -10,7 +10,8 @@ Se despliegan **dos servicios Cloud Run** que coexisten, igual que en kind:
 | `system-fraud-detector-service-jvm` | `.../system-fraud-detector-service:jvm` | Arranque en segundos |
 | `system-fraud-detector-service-native` | `.../system-fraud-detector-service:native` | Arranque en ms, cold start menor |
 
-Ambos comparten la misma base de datos (Flyway es idempotente).
+Ambos comparten la misma base de datos. Las migraciones se aplican **aparte**, antes
+del deploy, con un Flyway independiente (el servicio ya no migra al arrancar).
 
 ---
 
@@ -24,12 +25,13 @@ GitHub Actions (.github/workflows/cloud-run.yml)
   ├─ build-and-push (matrix jvm|native)
   │     Dockerfile.jvm / Dockerfile.native
   │     └─► Artifact Registry: <region>-docker.pkg.dev/<project>/system-fraud-detector/system-fraud-detector-service
+  ├─ flyway migrate (flyway/sql/) ──► Neon
   └─ deploy (matrix jvm|native)
         gcloud run deploy (--min-instances 0, scale-to-zero)
         └─► Cloud Run services -jvm / -native
                  │  DB_URL / DB_USER / DB_PASSWORD
                  ▼
-            Neon PostgreSQL (Flyway crea fraud_alert al arrancar)
+            Neon PostgreSQL (esquema ya aplicado por Flyway)
 ```
 
 ---
@@ -123,8 +125,14 @@ DB_USER = <usuario>        # p. ej. neondb_owner o fraud
 DB_PASSWORD = <password>
 ```
 
-**No hace falta crear tablas**: Flyway aplica `V1__create_fraud_alert.sql` en el primer
-arranque de cada servicio.
+**No hace falta crear tablas**: el workflow aplica `flyway/sql/` con la imagen oficial
+de Flyway **antes** de desplegar. También puedes lanzarlo a mano:
+
+```bash
+DB_URL="jdbc:postgresql://<ep>...aws.neon.tech/fraud-detector-db?sslmode=require" \
+DB_USER="neondb_owner" DB_PASSWORD="..." \
+bash scripts/db/migrate-neon.sh
+```
 
 > El workflow usa el delimitador multi-carácter `^~~^` en `--set-env-vars` para
 > soportar comas y otros caracteres especiales en la URL/password. Solo fallaría si
@@ -224,8 +232,8 @@ a la URL de Cloud Run.
 
 ## 9. Operación y troubleshooting
 
-- **Cold start + Flyway**: con `min-instances=0` el servicio se apaga sin tráfico. Cada
-  arranque vuelve a ejecutar Flyway (idempotente). La variante native arranca en ms.
+- **Cold start**: el servicio ya **no** migra al arrancar; el esquema se aplica antes
+  del deploy con Flyway (`flyway/sql/`). La variante native arranca en ms.
 - **Build native lento**: el `Dockerfile.native` compila con Mandrel dentro del contenedor
   (varios minutos). Si el runner se queda sin memoria, usa un runner más grande.
 - **La revisión no arranca**: revisa logs y el probe de readiness (depende de la BD):

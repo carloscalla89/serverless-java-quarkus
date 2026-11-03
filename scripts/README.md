@@ -17,12 +17,28 @@ scripts/
 ├── infra/
 │   ├── deploy.sh                       # namespace apps
 │   └── install-knative.sh              # Knative Serving + net-istio + dominio
+├── db/
+│   └── migrate-neon.sh                 # Flyway independiente contra Neon
 ├── apps/
 │   └── system-fraud-detector/
 │       ├── build-and-load-image.sh     # [jvm|native]
 │       ├── deploy-kind.sh              # [jvm|native] (Knative Service)
 │       └── port-forward.sh             # [jvm|native] [puerto] (gateway Istio)
 └── README.md
+```
+
+## Esquema (Flyway independiente)
+
+### `scripts/db/migrate-neon.sh`
+
+Aplica `flyway/sql/` contra Neon con la imagen oficial de Flyway, **fuera** del
+microservicio (la app ya no migra al arrancar). Necesita `DB_URL`, `DB_USER` y
+`DB_PASSWORD` (conexión directa de Neon, sin `-pooler`):
+
+```bash
+DB_URL="jdbc:postgresql://<ep>...aws.neon.tech/fraud-detector-db?sslmode=require" \
+DB_USER="neondb_owner" DB_PASSWORD="..." \
+bash scripts/db/migrate-neon.sh
 ```
 
 ## Infraestructura compartida

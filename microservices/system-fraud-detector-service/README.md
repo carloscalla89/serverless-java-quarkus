@@ -28,7 +28,8 @@ export DB_PASSWORD="<password>"
 ./mvnw quarkus:dev
 ```
 
-Flyway aplica la migración `V1__create_fraud_alert.sql` al arranque.
+El esquema se migra aparte con `scripts/db/migrate-neon.sh` (`flyway/sql/`); la app ya
+no ejecuta Flyway al arrancar.
 
 API: `http://localhost:8080/api/v1/system/fraud-detector-service`
 

@@ -18,6 +18,7 @@ on:
     branches: [main]
     paths:
       - "microservices/system-fraud-detector-service/**"
+      - "flyway/**"
       - ".github/workflows/cloud-run.yml"
   workflow_dispatch:
 
@@ -41,8 +42,35 @@ env:
   SERVICE_DIR: microservices/system-fraud-detector-service
 
 jobs:
+  # El esquema se migra UNA vez, antes de construir/desplegar las variantes.
+  migrate:
+    name: flyway
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run database migrations (Flyway)
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          test -n "${DB_URL}" || { echo "::error::Falta el secret DB_URL en GitHub."; exit 1; }
+          test -n "${DB_USER}" || { echo "::error::Falta el secret DB_USER en GitHub."; exit 1; }
+          test -n "${DB_PASSWORD}" || { echo "::error::Falta el secret DB_PASSWORD en GitHub."; exit 1; }
+
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/flyway/sql:/flyway/sql" \
+            -e FLYWAY_LOCATIONS="filesystem:/flyway/sql" \
+            -e FLYWAY_URL="${DB_URL}" \
+            -e FLYWAY_USER="${DB_USER}" \
+            -e FLYWAY_PASSWORD="${DB_PASSWORD}" \
+            redgate/flyway:latest migrate
+
   build-and-deploy:
     name: ${{ matrix.variant }}
+    needs: migrate
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

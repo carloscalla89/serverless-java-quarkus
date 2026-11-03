@@ -17,7 +17,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// Columnas mapeadas 1:1 con la migración Flyway; Flyway es dueño del esquema.
+// Columnas mapeadas 1:1 con flyway/sql/; el esquema lo gestiona Flyway externo.
 @Entity
 @Table(name = "fraud_alert")
 @Getter
