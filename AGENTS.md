@@ -82,6 +82,10 @@ bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gatewa
   `wait-for-postgres` (Neon está siempre disponible).
 - **Cold start**: el esquema ya está migrado por el Flyway externo
   (`scripts/db/migrate-neon.sh`); el nativo arranca en ms y la JVM en segundos.
+- **Cold start mínimo (sin instancias calientes)**: pool perezoso
+  (`quarkus.datasource.jdbc.initial-size=0` / `min-size=0`, `max-size=5`) para no
+  abrir la BD en el boot, y en Cloud Run `--cpu-boost` (CPU extra solo durante el
+  arranque) con `--startup-probe` sobre `/q/health/live`. Sin `min-instances`.
 - **Imágenes locales + Knative**: Knative resuelve tag→digest contra el registry; con
   `kind load` y sin registry da `401` (`RevisionFailed`) ⇒ usar el prefijo
   **`kind.local/`** (incluido en `registries-skipping-tag-resolving`).
