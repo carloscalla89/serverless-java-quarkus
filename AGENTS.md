@@ -33,10 +33,10 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 ## Entorno y cluster
 
 - Despliegue en el cluster kind **`k8s-demos-cluster`** (sobreescrito con `KIND_CLUSTER_NAME`).
-- Se **reusan** recursos ya existentes del cluster; no se aprovisionan desde cero:
-  - Kafka ya corre en el namespace `kafka` (broker `kafka-0`, service `kafka.kafka.svc.cluster.local:9092`, Kafka UI). **La app ya no lo consume.**
-  - La app va al namespace `apps` y Postgres al namespace `databases` (ambos ya existen y conviven con otros servicios).
-- `k8s/kafka/standalone/` es un stack Kafka completo **de referencia, nunca se aplica**.
+- La app va al namespace `apps` del cluster (ya existe y convive con otros servicios).
+- **La base de datos es Neon** (PostgreSQL serverless), no un Postgres en kind.
+- **La app no consume Kafka**: la infraestructura Kafka/Postgres de kind se movió al
+  repo del curso `2026_IV_QRK_INSTRUCTOR`.
 - **No hay ingress-nginx ni MetalLB** en este cluster: el acceso desde el host es por
   port-forward o NodePort al **gateway Istio** (`istio-ingressgateway`, `80:31366`) con
   el header `Host` del Knative Service. La app se despliega como **Knative Serving**
@@ -44,12 +44,11 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 
 ## Flujo de despliegue (desde la raíz)
 
-La infraestructura base (namespace + Postgres), Kafka + tópicos y Knative Serving se
-despliegan aparte del microservicio:
+La infraestructura base (namespace de la app) y Knative Serving se despliegan aparte
+del microservicio:
 
 ```bash
-bash scripts/infra/deploy.sh                                            # namespace + Postgres (una vez)
-bash scripts/infra/deploy-kafka.sh                                      # Kafka (si falta) + tópicos (una vez)
+bash scripts/infra/deploy.sh                                            # namespace apps (una vez)
 bash scripts/infra/install-knative.sh                                   # Knative Serving + net-istio (una vez)
 bash scripts/apps/system-fraud-detector/build-and-load-image.sh jvm     # mvn/docker build + kind load + nueva revisión; o: native
 bash scripts/apps/system-fraud-detector/deploy-kind.sh jvm              # Knative Service (jvm|native); pueden coexistir
@@ -69,19 +68,18 @@ bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gatewa
 
 ## Gotchas del despliegue
 
-- **Secret duplicado entre namespaces**: `postgres-credentials` existe en `databases`;
-  en `apps` hay **una sola copia compartida** por jvm y native (`k8s/apps/system-fraud-detector/shared/`)
-  porque los Secrets no cruzan namespaces. Mantener los valores sincronizados con
-  `k8s/db/postgres-secret.yaml`.
+- **Secret de la BD en `apps`**: `postgres-credentials` (credenciales de Neon) vive en
+  el namespace `apps` y lo comparten jvm y native (`k8s/apps/system-fraud-detector/shared/`).
+  Se aplica aparte con `apply-secrets.sh` (ver el gotcha de credenciales).
 - **Variantes coexistentes**: jvm y native son 2 Knative Services con sufijo
-  (`-jvm`/`-native`), así que pueden correr a la vez compartiendo la BD (`fraud-detector-db`).
+  (`-jvm`/`-native`), así que pueden correr a la vez compartiendo la misma BD de Neon.
 - **Knative + Kustomize**: `nameSuffix` no reescribe `envFrom`/`secretKeyRef` dentro de un
   `serving.knative.dev/v1 Service`; por eso el ConfigMap/Secret son compartidos y se
   aplican aparte (`shared/`).
 - **Imagen local sin registry**: el tag es fijo (`:jvm`/`:native`); tras rebuildear hay
   que forzar una nueva revisión (`build-and-load-image.sh` parchea `demo/restartedAt`).
 - **Sin `initContainers`**: Knative no los soporta por defecto; se retiró
-  `wait-for-postgres` (Postgres es un StatefulSet siempre activo).
+  `wait-for-postgres` (Neon está siempre disponible).
 - **Cold start + Flyway**: cada scale-from-zero ejecuta Flyway (idempotente); el nativo
   arranca en ms y la JVM en segundos.
 - **Imágenes locales + Knative**: Knative resuelve tag→digest contra el registry; con
@@ -94,10 +92,9 @@ bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gatewa
   credenciales) y el Secret `postgres-credentials` se aplica aparte con
   `scripts/apps/system-fraud-detector/apply-secrets.sh` (lee `NEON_DB_USER` y
   `NEON_DB_PASSWORD`). `shared/secret.yaml` es solo plantilla y kustomize no lo aplica.
-- **Persistencia**: los PVC `data-postgres-fraud-0` y `data-kafka-0` sobreviven a
-  reinicios/redeploys de pods, pero no a `kind delete cluster`.
-- Postgres de este servicio está en el namespace **`databases`** (no `database`):
-  `kubectl -n databases exec postgres-fraud-0 -- psql -U fraud -d fraud-detector-db`.
+- **Persistencia**: la BD vive en Neon, así que sobrevive a reinicios/redeploys y a
+  `kind delete cluster`.
+- Para inspeccionar la BD usa el dashboard de Neon o `psql` con la `DB_URL` del proyecto.
 - Bajo Git Bash, los `kubectl exec` con scripts requieren `MSYS_NO_PATHCONV=1`.
 
 ## Tests / verificación
@@ -122,5 +119,4 @@ export DB_PASSWORD="<password>"
 ```
 
 `quarkus:dev` aplica el perfil `dev` solo, sin flags `-D`. Con `jdbc.url` definido,
-Dev Services no se levanta. El Postgres local de kind queda como referencia:
-`bash microservices/system-fraud-detector-service/script/port-forward-local.sh`.
+Dev Services no se levanta.

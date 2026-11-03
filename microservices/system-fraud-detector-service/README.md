@@ -18,21 +18,17 @@ como Knative Service (scale-to-zero).
 
 ## Desarrollo local
 
-El perfil `dev` apunta al PostgreSQL del cluster kind vía port-forward; Dev Services no
-se levanta (ver `application-dev.properties`).
+El perfil `dev` apunta al PostgreSQL serverless de Neon leyendo `DB_URL`, `DB_USER` y
+`DB_PASSWORD` del entorno; Dev Services no se levanta (ver `application-dev.properties`).
 
 ```bash
-bash script/port-forward-local.sh   # Postgres localhost:5432
-```
-
-En otra terminal:
-
-```bash
+export DB_URL="jdbc:postgresql://<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require"
+export DB_USER="neondb_owner"
+export DB_PASSWORD="<password>"
 ./mvnw quarkus:dev
 ```
 
 Flyway aplica la migración `V1__create_fraud_alert.sql` al arranque.
-`bash script/port-forward-local-down.sh` apaga el port-forward (libera 5432).
 
 API: `http://localhost:8080/api/v1/system/fraud-detector-service`
 

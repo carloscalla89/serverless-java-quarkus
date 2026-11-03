@@ -9,9 +9,9 @@ consulta. Arquitectura: Clean Architecture + Hexagonal (puertos en `domain`, ada
 en `infrastructure`).
 
 > **Nota (PoC Knative Serving):** la ingesta por Kafka se retiró del servicio para
-> desplegarlo como **Knative Service** con scale-to-zero. La infraestructura Kafka de
-> kind (`k8s/kafka/`) se conserva, pero el microservicio ya no la consume. El plan de la
-> migración está en `PLAN-KNATIVE.md` (raíz del repo).
+> desplegarlo como **Knative Service** con scale-to-zero. La infraestructura Kafka/Postgres
+> de kind se movió al repo del curso `2026_IV_QRK_INSTRUCTOR`. El plan de la migración
+> está en `PLAN-KNATIVE.md` (raíz del repo).
 
 ## Layout
 
@@ -86,14 +86,12 @@ Desde la raíz del módulo:
 ./mvnw package                          # compila y empaqueta
 export DB_URL=... DB_USER=... DB_PASSWORD=...   # credenciales de Neon (no se commitean)
 ./mvnw quarkus:dev                      # dev apunta al PostgreSQL serverless (Neon)
-bash script/port-forward-local.sh       # (referencia) expone el Postgres de kind en localhost:5432
-bash script/port-forward-local-down.sh  # apaga ese port-forward (libera 5432)
 ```
 
 Desde la raíz del repo (build de imagen + kind load + despliegue como Knative Service):
 
 ```bash
-bash scripts/infra/deploy.sh                                      # infra compartida (una vez)
+bash scripts/infra/deploy.sh                                      # namespace apps (una vez)
 bash scripts/infra/install-knative.sh                             # Knative Serving + net-istio (una vez)
 bash scripts/apps/system-fraud-detector/build-and-load-image.sh [jvm|native]
 bash scripts/apps/system-fraud-detector/deploy-kind.sh [jvm|native]

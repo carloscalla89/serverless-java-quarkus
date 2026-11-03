@@ -2,8 +2,9 @@
 
 Scripts del envoltorio de despliegue, organizados por capa:
 
-- `infra/`: aprovisionamiento de la **infraestructura compartida** (namespace, Postgres,
-  tópicos de Kafka) y la **instalación de Knative Serving**.
+- `infra/`: **namespace** de la app y la **instalación de Knative Serving**.
+  (El PostgreSQL y el Kafka de kind se movieron al repo del curso
+  `2026_IV_QRK_INSTRUCTOR`; este repo usa Neon y no consume Kafka.)
 - `apps/<microservicio>/`: build de imagen, despliegue del Knative Service y acceso.
 
 Todos se ejecutan **desde la raíz** del repositorio y requieren `kubectl` apuntando al
@@ -14,8 +15,7 @@ cluster kind `k8s-demos-cluster`, Docker y `kind` instalados.
 ```
 scripts/
 ├── infra/
-│   ├── deploy.sh                       # namespace + Postgres
-│   ├── deploy-kafka.sh                 # Kafka (si falta) + tópicos
+│   ├── deploy.sh                       # namespace apps
 │   └── install-knative.sh              # Knative Serving + net-istio + dominio
 ├── apps/
 │   └── system-fraud-detector/
@@ -29,26 +29,16 @@ scripts/
 
 ### `scripts/infra/deploy.sh`
 
-Aplica solo la base compartida:
+Crea el namespace de la app:
 
 1. `k8s/namespace.yaml` (namespace `apps`).
-2. `k8s/db/` (Postgres `postgres-fraud` en `databases`) y espera el rollout.
 
 ```bash
 bash scripts/infra/deploy.sh
 ```
 
-### `scripts/infra/deploy-kafka.sh`
-
-Despliega Kafka y sus tópicos, fuera del deploy base. Es **condicional e idempotente**:
-
-1. Si el broker ya existe (`statefulset/kafka` en `kafka`), se **reusa**.
-2. Si no existe, crea el namespace y aplica `k8s/kafka/standalone/` (KRaft + PVC + UI).
-3. Siempre (re)crea los tópicos del servicio con el Job `fraud-topics`.
-
-```bash
-bash scripts/infra/deploy-kafka.sh
-```
+> El PostgreSQL y el Kafka de kind se movieron al repo del curso
+> (`2026_IV_QRK_INSTRUCTOR`): este servicio usa Neon y no consume Kafka.
 
 ### `scripts/infra/install-knative.sh`
 
@@ -78,12 +68,11 @@ Detalle de `system-fraud-detector-service`: [`apps/system-fraud-detector/README.
 ## Flujo típico end-to-end
 
 ```bash
-bash scripts/infra/deploy.sh                                          # 1) namespace + Postgres
-bash scripts/infra/deploy-kafka.sh                                    # 2) Kafka + tópicos
-bash scripts/infra/install-knative.sh                                 # 3) Knative Serving
-bash scripts/apps/system-fraud-detector/build-and-load-image.sh jvm   # 4) imagen (o: native)
-bash scripts/apps/system-fraud-detector/deploy-kind.sh jvm            # 5) Knative Service
-bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080      # 6) acceso al gateway
+bash scripts/infra/deploy.sh                                          # 1) namespace apps
+bash scripts/infra/install-knative.sh                                 # 2) Knative Serving
+bash scripts/apps/system-fraud-detector/build-and-load-image.sh jvm   # 3) imagen (o: native)
+bash scripts/apps/system-fraud-detector/deploy-kind.sh jvm            # 4) Knative Service
+bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080      # 5) acceso al gateway
 # en otra terminal: evaluar una transacción por HTTP
 curl -X POST \
   -H 'Host: system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io' \

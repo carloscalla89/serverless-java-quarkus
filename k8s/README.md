@@ -12,34 +12,29 @@ Despliegue en el cluster kind `k8s-demos-cluster` como **Knative Serving**
 | `apps/system-fraud-detector/shared/` | `apps` | ConfigMap + Secret **compartidos** por las variantes jvm/native (sin sufijo) |
 | `apps/system-fraud-detector/base/` | `apps` | `kservice.yaml` (`serving.knative.dev/v1 Service`) |
 | `apps/system-fraud-detector/overlays/{jvm,native}` | `apps` | Kustomize: `nameSuffix`, imagen y patch de resources/probes |
-| `db/` | `databases` (existente) | Secret, Services y StatefulSet `postgres-fraud` (PVC, no efímero) |
-| `kafka/` | `kafka` (existente) | Job `fraud-topics` contra el broker que ya corre en el cluster |
-| `kafka/standalone/` | — | Stack completo de Kafka para clusters nuevos. **No se aplica aquí.** |
 
 Knative crea por su cuenta el `Service`, la `Route` y el `VirtualService` de cada
 variante; por eso ya no hay `Deployment`, `Service` ClusterIP ni `Ingress` propios.
 
 ## Recursos existentes que se reusan
 
-- **Kafka**: namespace `kafka`, Service `kafka.kafka.svc.cluster.local:9092`, broker
-  `kafka-0` con PVC. Se conserva como infraestructura; la app **no** lo consume.
-- **Namespace `databases`**: convive con `postgres`, `postgres-app` y `cloudnative-db`.
 - **Namespace `apps`**: convive con los otros microservicios.
+- **Base de datos**: Neon (PostgreSQL serverless); no hay Postgres propio en kind.
 - **Istio 1.31.1**: `istiod` + `istio-ingressgateway` (NodePort `80:31366`) en
   `istio-system`; Knative net-istio se engancha a ese gateway.
 
+> La infraestructura Kafka/Postgres de kind se movió al repo del curso
+> `2026_IV_QRK_INSTRUCTOR`.
+
 ## Prerrequisitos
 
-1. Infra base: `bash scripts/infra/deploy.sh` (namespace + Postgres).
-2. Kafka y tópicos: `bash scripts/infra/deploy-kafka.sh`.
-3. Knative Serving + net-istio: `bash scripts/infra/install-knative.sh`.
+1. Namespace: `bash scripts/infra/deploy.sh`.
+2. Knative Serving + net-istio: `bash scripts/infra/install-knative.sh`.
 
 ## Orden de apply
 
 ```bash
 kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/db/
-kubectl apply -f k8s/kafka/kafka-topics-job.yaml                    # o: scripts/infra/deploy-kafka.sh
 kubectl apply -k k8s/apps/system-fraud-detector/shared             # ConfigMap + Secret
 kubectl apply -k k8s/apps/system-fraud-detector/overlays/jvm       # o: overlays/native
 kubectl -n apps wait --for=condition=Ready ksvc/system-fraud-detector-service-jvm
@@ -107,18 +102,17 @@ provoca un cold start (el activator retiene la petición).
 
 ## Persistencia
 
-El PVC `data-postgres-fraud-0` (y el ya existente `data-kafka-0`) sobreviven a
-reinicios y redeploys de los pods, pero no a `kind delete cluster`.
+La BD vive en Neon, así que sobrevive a reinicios/redeploys y a `kind delete cluster`.
 
 ## Troubleshooting
 
 | Síntoma | Causa probable | Fix |
 |---|---|---|
-| `ksvc` no llega a `READY` | Imagen no cargada en kind o Postgres no responde | `kubectl -n apps describe ksvc ...` y `kubectl -n apps get pods` |
+| `ksvc` no llega a `READY` | Imagen no cargada en kind o Neon no responde | `kubectl -n apps describe ksvc ...` y `kubectl -n apps get pods` |
 | No hay revisiones nuevas tras rebuild | Tag fijo `:jvm`/`:native` | `build-and-load-image.sh` fuerza una revisión con un patch de anotación |
 | El POST no crea alertas | Evento inválido (400) o ya procesado (200 con `data: []`) | Revisar body e idempotencia `UNIQUE (event_id, rule_code)` |
 | 404 en el gateway | Falta el header `Host` o dominio distinto | Usar `-H 'Host: <ksvc>.apps.127.0.0.1.nip.io'` |
-| `psql` no conecta | Namespace equivocado | Postgres de este servicio está en `databases` |
+| `psql` no conecta | La BD está en Neon, no en kind | Usar la `DB_URL` del proyecto (sslmode=require) |
 | 8080 ocupado | Otro port-forward activo | `bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8090` |
 | `RevisionFailed` con `401 Unauthorized` al resolver imagen | Imagen local sin registry (`kind load`) | Usar prefijo `kind.local/` en build y overlays (`registries-skipping-tag-resolving`) |
 | `startup probe ... parsing "http1": invalid syntax` | Knative renombra el puerto a `user-port` | Usar `port: 8080` (numérico) en los probes, no el nombre |

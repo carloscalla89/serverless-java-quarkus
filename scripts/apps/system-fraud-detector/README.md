@@ -1,10 +1,9 @@
 # system-fraud-detector — scripts de despliegue
 
 Scripts para desplegar el microservicio `system-fraud-detector-service` como **Knative
-Service** en el cluster kind `k8s-demos-cluster`. La infraestructura base (namespace +
-Postgres), Kafka + tópicos y Knative Serving se despliegan aparte con
-[`../../infra/deploy.sh`](../../infra/deploy.sh),
-[`../../infra/deploy-kafka.sh`](../../infra/deploy-kafka.sh) e
+Service** en el cluster kind `k8s-demos-cluster`. El namespace de la app y Knative
+Serving se despliegan aparte con
+[`../../infra/deploy.sh`](../../infra/deploy.sh) e
 [`../../infra/install-knative.sh`](../../infra/install-knative.sh).
 
 Todos se ejecutan **desde la raíz** del repositorio y requieren `kubectl`, Docker y
@@ -85,13 +84,8 @@ curl -X POST \
 
 ## Scripts del propio servicio
 
-Ubicados en `microservices/system-fraud-detector-service/script/` (se ejecutan desde la
-raíz del módulo, no desde la raíz del repo):
-
-| Script | Qué hace |
-|---|---|
-| `port-forward-local.sh` | Expone Postgres (`localhost:5432`) del cluster para `quarkus:dev`. |
-| `port-forward-local-down.sh` | Apaga ese port-forward local (libera 5432). |
-| `send-sample-events.sh` | **Legado**: publicaba eventos en un tópico de Kafka. La infra Kafka se conserva, pero el microservicio ya no la consume. |
+El módulo ya no tiene scripts propios: los `port-forward-local*.sh` solo servían al
+Postgres de kind, que se movió al repo del curso `2026_IV_QRK_INSTRUCTOR` junto con la
+infraestructura. La BD del servicio es Neon.
 
 Detalle de despliegue, DNS entre namespaces y troubleshooting: [`../../../k8s/README.md`](../../../k8s/README.md).
