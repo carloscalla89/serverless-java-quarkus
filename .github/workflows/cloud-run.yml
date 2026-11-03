@@ -83,7 +83,7 @@ jobs:
           - variant: native
             dockerfile: docker/Dockerfile.native
             cpu: "1"
-            memory: 256Mi
+            memory: 512Mi
     steps:
       - name: Checkout
         uses: actions/checkout@v4
