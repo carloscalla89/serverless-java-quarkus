@@ -113,11 +113,11 @@ psql "postgresql://<usuario>:<password>@<ep-...>.aws.neon.tech/fraud-detector-db
 |---|---|
 | `event-high-amount.json` (6500 USD, GT→GT) | **201** + alerta `HIGH_AMOUNT` |
 | `event-international-transfer.json` (1200 USD, GT→US) | **201** + alerta `INTERNATIONAL_TRANSFER` |
-| `event-normal-transaction.json` (250 USD, PAYMENT) | **200** con `data: []` (sin alerta) |
+| `event-normal-transaction.json` (250 USD, PAYMENT) | **200** con `data.alerts: []` (sin alerta) |
 | `event-invalid.json` (sin eventId, amount negativo) | **400** con `ErrorResponseDto` |
 
-Reenviar el mismo evento no duplica alertas (`UNIQUE (event_id, rule_code)`): responde
-**200** con `data: []`.
+Reenviar el mismo `eventId` no duplica alertas (`UNIQUE (event_id, rule_code)): responde
+**200** con `data.alerts: []`. En ambos casos `data` trae `{ eventId, transactionId, alerts }`.
 
 ## Variantes jvm / native
 

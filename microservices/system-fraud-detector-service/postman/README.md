@@ -14,9 +14,11 @@
 2. Seleccionar el entorno `jconfGuate26-env`.
 3. Ejecutar las carpetas en orden, dentro de `system-fraud-detector-service`:
    `00 - Health`, `01 - Evaluate`, `02 - Alerts`, `03 - Errors`.
-   - `01 - Evaluate` ejecuta `POST /transactions/evaluate` y guarda el primer `id`
-     de la alerta creada en la variable `alertId`, que usan el detalle y los
-     cambios de estado de `02 - Alerts`.
+   - `01 - Evaluate` ejecuta `POST /transactions/evaluate`; un pre-request de carpeta
+     genera `eventId` y `transactionId` aleatorios en cada ejecución (así evita la
+     idempotencia y siempre crea alertas nuevas) y guarda el primer `id` de la alerta
+     creada en la variable `alertId`, que usan el detalle y los cambios de estado de
+     `02 - Alerts`.
 4. Cada request envía un header `traceparent` generado en el pre-request script;
    el mismo `trace_id` aparece en los logs `[START]` / `[END]` del servicio.
 5. Knative (net-istio) enruta por el header **`Host`**. La colección lo agrega en el
@@ -34,18 +36,22 @@
 ## Ingesta por HTTP (`POST /transactions/evaluate`)
 
 La ingesta ya no pasa por Kafka: el endpoint evalúa la transacción y responde
-**201** cuando crea alertas nuevas y **200** con `data: []` cuando no dispara reglas.
-Los bodies de `bodies/` se usan directamente en Postman:
+**201** cuando crea alertas nuevas y **200** cuando no dispara reglas. En ambos casos
+`data` es `{ eventId, transactionId, alerts: [...] }` (en el 200, `alerts` va vacío).
+Los bodies de `bodies/` se usan directamente en Postman; el pre-request de la carpeta
+`01 - Evaluate` reemplaza `eventId`/`transactionId` por UUID aleatorios:
 
 | Body | Resultado esperado |
 |---|---|
 | `event-high-amount.json` | **201** + alerta `HIGH_AMOUNT` (6500 USD > 5000) |
 | `event-international-transfer.json` | **201** + alerta `INTERNATIONAL_TRANSFER` (GT → US) |
-| `event-normal-transaction.json` | **200** con `data: []` (sin alerta) |
+| `event-normal-transaction.json` | **200** con `data.alerts: []` (sin alerta) |
 | `event-invalid.json` | **400** con `ErrorResponseDto` (falta `eventId` y `amount` negativo) |
 
-Reenviar el mismo evento no duplica alertas (`UNIQUE (event_id, rule_code)`): el
-segundo `POST` responde **200** con `data: []`.
+Como el pre-request genera un `eventId` nuevo en cada ejecución, reenviar el mismo body
+crea una alerta nueva (201). Para probar la idempotencia hay que repetir el `eventId`:
+`UNIQUE (event_id, rule_code)` hace que el segundo `POST` responda **200** con
+`data.alerts: []`.
 
 ## Entornos
 

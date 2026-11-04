@@ -93,7 +93,30 @@
         },
         {
           "name": "01 - Evaluate",
-          "description": "Ingesta request-driven: reemplaza al consumidor Kafka. `POST /transactions/evaluate` devuelve 201 cuando crea alertas nuevas y 200 con `data: []` cuando la transacción no dispara reglas (o ya fue procesada).",
+          "description": "Ingesta request-driven: reemplaza al consumidor Kafka. Un pre-request genera `eventId` y `transactionId` aleatorios por ejecución (evita la idempotencia y permite crear alertas nuevas cada vez). `POST /transactions/evaluate` devuelve 201 cuando crea alertas nuevas y 200 cuando la transacción no dispara reglas; en ambos casos `data` trae `{ eventId, transactionId, alerts }`.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Genera eventId y transactionId aleatorios por transacción para no chocar con",
+                  "// la idempotencia (UNIQUE event_id + rule_code) y crear alertas nuevas cada ejecución.",
+                  "// Solo reemplaza los campos presentes: el request 'inválida' no trae eventId y sigue dando 400.",
+                  "const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {",
+                  "    const r = Math.random() * 16 | 0;",
+                  "    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);",
+                  "});",
+                  "if (pm.request.body && pm.request.body.raw) {",
+                  "    let raw = pm.request.body.raw;",
+                  "    raw = raw.replace(/\"eventId\"\\s*:\\s*\"[0-9a-fA-F-]{36}\"/, `\"eventId\":\"${uuid()}\"`);",
+                  "    raw = raw.replace(/\"transactionId\"\\s*:\\s*\"[0-9a-fA-F-]{36}\"/, `\"transactionId\":\"${uuid()}\"`);",
+                  "    pm.request.body.raw = raw;",
+                  "}"
+                ]
+              }
+            }
+          ],
           "item": [
             {
               "name": "Evaluar transacción HIGH_AMOUNT",
@@ -107,9 +130,11 @@
                       "    pm.response.to.have.status(201);",
                       "    const body = pm.response.json();",
                       "    pm.expect(body.statusCode).to.eql(201);",
-                      "    pm.expect(body.data).to.be.an('array').that.is.not.empty;",
-                      "    pm.expect(body.data[0].ruleCode).to.eql('HIGH_AMOUNT');",
-                      "    pm.collectionVariables.set('alertId', body.data[0].id);",
+                      "    pm.expect(body.data.eventId).to.be.a('string');",
+                      "    pm.expect(body.data.transactionId).to.be.a('string');",
+                      "    pm.expect(body.data.alerts).to.be.an('array').that.is.not.empty;",
+                      "    pm.expect(body.data.alerts[0].ruleCode).to.eql('HIGH_AMOUNT');",
+                      "    pm.collectionVariables.set('alertId', body.data.alerts[0].id);",
                       "});"
                     ]
                   }
@@ -141,9 +166,11 @@
                       "    pm.response.to.have.status(201);",
                       "    const body = pm.response.json();",
                       "    pm.expect(body.statusCode).to.eql(201);",
-                      "    pm.expect(body.data).to.be.an('array').that.is.not.empty;",
-                      "    pm.expect(body.data[0].ruleCode).to.eql('INTERNATIONAL_TRANSFER');",
-                      "    pm.collectionVariables.set('alertId', body.data[0].id);",
+                      "    pm.expect(body.data.eventId).to.be.a('string');",
+                      "    pm.expect(body.data.transactionId).to.be.a('string');",
+                      "    pm.expect(body.data.alerts).to.be.an('array').that.is.not.empty;",
+                      "    pm.expect(body.data.alerts[0].ruleCode).to.eql('INTERNATIONAL_TRANSFER');",
+                      "    pm.collectionVariables.set('alertId', body.data.alerts[0].id);",
                       "});"
                     ]
                   }
@@ -175,7 +202,9 @@
                       "    pm.response.to.have.status(200);",
                       "    const body = pm.response.json();",
                       "    pm.expect(body.statusCode).to.eql(200);",
-                      "    pm.expect(body.data).to.be.an('array').that.is.empty;",
+                      "    pm.expect(body.data.eventId).to.be.a('string');",
+                      "    pm.expect(body.data.transactionId).to.be.a('string');",
+                      "    pm.expect(body.data.alerts).to.be.an('array').that.is.empty;",
                       "});"
                     ]
                   }

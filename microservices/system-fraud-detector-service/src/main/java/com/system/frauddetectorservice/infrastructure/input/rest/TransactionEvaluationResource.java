@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import com.system.frauddetectorservice.application.EvaluateTransactionUseCase;
 import com.system.frauddetectorservice.domain.dto.FraudAlertDto;
 import com.system.frauddetectorservice.domain.dto.GenericResponseDto;
+import com.system.frauddetectorservice.domain.dto.TransactionEvaluationResponseDto;
 import com.system.frauddetectorservice.domain.dto.TransactionEventDto;
 import com.system.frauddetectorservice.domain.model.FraudAlert;
 
@@ -47,15 +48,18 @@ public class TransactionEvaluationResource {
             @Valid @NotNull(message = "El cuerpo de la transacción es obligatorio") TransactionEventDto transaction) {
         String traceId = extractTraceId(traceParent);
         List<FraudAlert> alerts = evaluateTransactionUseCase.evaluate(transaction.toDomain(), traceId);
-        List<FraudAlertDto> data = alerts.stream().map(FraudAlertDto::from).toList();
-        if (data.isEmpty()) {
-            // Transacción válida sin fraude (o evento ya procesado): no se creó nada.
+        List<FraudAlertDto> alertDtos = alerts.stream().map(FraudAlertDto::from).toList();
+        TransactionEvaluationResponseDto data = new TransactionEvaluationResponseDto(
+                transaction.eventId(), transaction.transactionId(), alertDtos);
+        if (alertDtos.isEmpty()) {
+            // Transacción válida sin fraude (o evento ya procesado): no se creó nada,
+            // pero se devuelve el contexto del evento evaluado dentro de data.
             return Response.status(HTTP_OK)
                     .entity(GenericResponseDto.of(HTTP_OK, data))
                     .build();
         }
         return Response.status(HTTP_CREATED)
-                .location(URI.create("/alerts/" + data.get(0).id()))
+                .location(URI.create("/alerts/" + alertDtos.get(0).id()))
                 .entity(GenericResponseDto.of(HTTP_CREATED, data))
                 .build();
     }

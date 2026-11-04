@@ -60,7 +60,7 @@ Obligatorios: `eventId`, `transactionId`, `accountId`, `transactionType`, `amoun
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/transactions/evaluate` | Evalúa la transacción: **201** con alertas nuevas, **200** con `data: []` si no hay fraude |
+| POST | `/transactions/evaluate` | Evalúa la transacción: **201** con alertas nuevas, **200** si no hay fraude; `data = { eventId, transactionId, alerts }` |
 | GET | `/alerts?page=1&size=10&status=OPEN&accountId=` | Listado paginado |
 | GET | `/alerts/{id}` | Detalle |
 | PATCH | `/alerts/{id}/status` | Cambiar a `ACKNOWLEDGED` o `DISMISSED` |

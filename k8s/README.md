@@ -110,7 +110,7 @@ La BD vive en Neon, así que sobrevive a reinicios/redeploys y a `kind delete cl
 |---|---|---|
 | `ksvc` no llega a `READY` | Imagen no cargada en kind o Neon no responde | `kubectl -n apps describe ksvc ...` y `kubectl -n apps get pods` |
 | No hay revisiones nuevas tras rebuild | Tag fijo `:jvm`/`:native` | `build-and-load-image.sh` fuerza una revisión con un patch de anotación |
-| El POST no crea alertas | Evento inválido (400) o ya procesado (200 con `data: []`) | Revisar body e idempotencia `UNIQUE (event_id, rule_code)` |
+| El POST no crea alertas | Evento inválido (400) o ya procesado (200 con `data.alerts: []`) | Revisar body e idempotencia `UNIQUE (event_id, rule_code)` |
 | 404 en el gateway | Falta el header `Host` o dominio distinto | Usar `-H 'Host: <ksvc>.apps.127.0.0.1.nip.io'` |
 | `psql` no conecta | La BD está en Neon, no en kind | Usar la `DB_URL` del proyecto (sslmode=require) |
 | 8080 ocupado | Otro port-forward activo | `bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8090` |

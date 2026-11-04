@@ -37,7 +37,9 @@ Reglas de dependencias: `domain` no conoce a nadie; `application` solo depende d
 
 - Respuestas exitosas: `GenericResponseDto<T>`; errores: `ErrorResponseDto` vía mappers.
 - Ingesta: `POST /transactions/evaluate` responde **201** cuando crea alertas nuevas y
-  **200** con `data: []` cuando no dispara reglas (o el evento ya se procesó).
+  **200** cuando no dispara reglas (o el evento ya se procesó). En ambos casos `data`
+  es `{ eventId, transactionId, alerts: [...] }`; en el 200 `alerts` va vacío pero el
+  `eventId`/`transactionId` evaluados siempre se devuelven.
 - El esquema lo gestiona **Flyway externo** (`flyway/sql/` + `scripts/db/migrate-neon.sh`);
   la app no migra (`schema-management.strategy=none`).
 - Idempotencia: `UNIQUE (event_id, rule_code)` + `INSERT ... ON CONFLICT DO NOTHING`
@@ -57,7 +59,7 @@ Base: `/api/v1/system/fraud-detector-service`
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/transactions/evaluate` | Evalúa una transacción; **201** con alertas nuevas, **200** sin fraude |
+| POST | `/transactions/evaluate` | Evalúa una transacción; **201** con alertas nuevas, **200** sin fraude; `data = { eventId, transactionId, alerts }` |
 | GET | `/alerts?page=1&size=10&status=OPEN&accountId=` | Listado paginado |
 | GET | `/alerts/{id}` | Detalle |
 | PATCH | `/alerts/{id}/status` | `ACKNOWLEDGED` o `DISMISSED` (no `OPEN`) |
@@ -107,7 +109,8 @@ migración está en `PLAN-KNATIVE.md` en la raíz del repo).
 
 1. `./mvnw package` compila.
 2. En local (`quarkus:dev`): `POST /transactions/evaluate` con un evento de alto monto
-   devuelve 201 con la alerta; una transacción normal devuelve 200 con `data: []`; un
-   evento inválido devuelve 400 con `ErrorResponseDto`.
+   devuelve 201 con la alerta; una transacción normal devuelve 200 con `data.alerts: []`
+   (y el `eventId`/`transactionId` evaluados); un evento inválido devuelve 400 con
+   `ErrorResponseDto`.
 3. En kind: `ksvc` `Ready`, health UP, alertas persistidas, reenvío sin duplicados
    (con header `Host`), Postman pasa Health → Evaluate → Alerts → Errors.
