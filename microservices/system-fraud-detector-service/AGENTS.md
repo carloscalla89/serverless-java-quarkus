@@ -40,6 +40,11 @@ Reglas de dependencias: `domain` no conoce a nadie; `application` solo depende d
   **200** cuando no dispara reglas (o el evento ya se procesó). En ambos casos `data`
   es `{ eventId, transactionId, alerts: [...] }`; en el 200 `alerts` va vacío pero el
   `eventId`/`transactionId` evaluados siempre se devuelven.
+- Cada elemento de `alerts` del POST es `EvaluatedAlertDto` (vista delgada):
+  `id, eventId, transactionId, ruleCode, ruleName, severity, transactionType,
+  description, status, eventOccurredAt, detectedAt, traceId, createdAt`. El detalle
+  completo (cuenta, montos, países, etc.) sigue en `FraudAlertDto` para los GET/PATCH
+  de `/alerts`.
 - El esquema lo gestiona **Flyway externo** (`flyway/sql/` + `scripts/db/migrate-neon.sh`);
   la app no migra (`schema-management.strategy=none`).
 - Idempotencia: `UNIQUE (event_id, rule_code)` + `INSERT ... ON CONFLICT DO NOTHING`

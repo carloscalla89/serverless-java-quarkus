@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.system.frauddetectorservice.application.EvaluateTransactionUseCase;
-import com.system.frauddetectorservice.domain.dto.FraudAlertDto;
+import com.system.frauddetectorservice.domain.dto.EvaluatedAlertDto;
 import com.system.frauddetectorservice.domain.dto.GenericResponseDto;
 import com.system.frauddetectorservice.domain.dto.TransactionEvaluationResponseDto;
 import com.system.frauddetectorservice.domain.dto.TransactionEventDto;
@@ -48,7 +48,7 @@ public class TransactionEvaluationResource {
             @Valid @NotNull(message = "El cuerpo de la transacción es obligatorio") TransactionEventDto transaction) {
         String traceId = extractTraceId(traceParent);
         List<FraudAlert> alerts = evaluateTransactionUseCase.evaluate(transaction.toDomain(), traceId);
-        List<FraudAlertDto> alertDtos = alerts.stream().map(FraudAlertDto::from).toList();
+        List<EvaluatedAlertDto> alertDtos = alerts.stream().map(EvaluatedAlertDto::from).toList();
         TransactionEvaluationResponseDto data = new TransactionEvaluationResponseDto(
                 transaction.eventId(), transaction.transactionId(), alertDtos);
         if (alertDtos.isEmpty()) {

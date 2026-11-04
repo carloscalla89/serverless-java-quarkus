@@ -15,9 +15,10 @@
           "const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');",
           "pm.variables.set('traceparent', `00-${hex(32)}-${hex(16)}-01`);",
           "// Knative (net-istio) enruta por el header Host: debe ser el FQDN del Knative Service.",
-          "// Se toma de la variable knativeHost (environment), p. ej. ...-jvm.apps.127.0.0.1.nip.io",
+          "// Solo se envía si baseUrl es local (port-forward); en Cloud Run (*.run.app) se omite.",
+          "const baseUrl = pm.variables.get('baseUrl') || '';",
           "const knativeHost = pm.variables.get('knativeHost');",
-          "if (knativeHost) { pm.request.headers.upsert({ key: 'Host', value: knativeHost }); }"
+          "if (/localhost|127\\.0\\.0\\.1/.test(baseUrl) && knativeHost) { pm.request.headers.upsert({ key: 'Host', value: knativeHost }); }"
         ]
       }
     }
@@ -93,26 +94,22 @@
         },
         {
           "name": "01 - Evaluate",
-          "description": "Ingesta request-driven: reemplaza al consumidor Kafka. Un pre-request genera `eventId` y `transactionId` aleatorios por ejecución (evita la idempotencia y permite crear alertas nuevas cada vez). `POST /transactions/evaluate` devuelve 201 cuando crea alertas nuevas y 200 cuando la transacción no dispara reglas; en ambos casos `data` trae `{ eventId, transactionId, alerts }`.",
+          "description": "Ingesta request-driven: reemplaza al consumidor Kafka. Un pre-request setea las variables de entorno `eventId` y `transactionId` con UUID aleatorios por ejecución (evita la idempotencia y permite crear alertas nuevas cada vez). `POST /transactions/evaluate` devuelve 201 cuando crea alertas nuevas y 200 cuando la transacción no dispara reglas; en ambos casos `data` trae `{ eventId, transactionId, alerts }` con alertas delgadas.",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Genera eventId y transactionId aleatorios por transacción para no chocar con",
-                  "// la idempotencia (UNIQUE event_id + rule_code) y crear alertas nuevas cada ejecución.",
-                  "// Solo reemplaza los campos presentes: el request 'inválida' no trae eventId y sigue dando 400.",
+                  "// Setea eventId y transactionId aleatorios en el environment para cada transacción.",
+                  "// Los bodies los referencian como {{eventId}} y {{transactionId}}; el request",
+                  "// 'inválida' no trae eventId, así que sigue devolviendo 400.",
                   "const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {",
                   "    const r = Math.random() * 16 | 0;",
                   "    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);",
                   "});",
-                  "if (pm.request.body && pm.request.body.raw) {",
-                  "    let raw = pm.request.body.raw;",
-                  "    raw = raw.replace(/\"eventId\"\\s*:\\s*\"[0-9a-fA-F-]{36}\"/, `\"eventId\":\"${uuid()}\"`);",
-                  "    raw = raw.replace(/\"transactionId\"\\s*:\\s*\"[0-9a-fA-F-]{36}\"/, `\"transactionId\":\"${uuid()}\"`);",
-                  "    pm.request.body.raw = raw;",
-                  "}"
+                  "pm.environment.set('eventId', uuid());",
+                  "pm.environment.set('transactionId', uuid());"
                 ]
               }
             }
@@ -133,7 +130,7 @@
                       "    pm.expect(body.data.eventId).to.be.a('string');",
                       "    pm.expect(body.data.transactionId).to.be.a('string');",
                       "    pm.expect(body.data.alerts).to.be.an('array').that.is.not.empty;",
-                      "    pm.expect(body.data.alerts[0].ruleCode).to.eql('HIGH_AMOUNT');",
+                      "    pm.expect(body.data.alerts[0].description).to.include('6500');",
                       "    pm.collectionVariables.set('alertId', body.data.alerts[0].id);",
                       "});"
                     ]
@@ -148,7 +145,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"eventId\": \"0f0b6f1e-6a4e-4a1e-9a3f-2f6d1c8b7a10\",\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:32:10Z\",\n  \"transactionId\": \"a1b2c3d4-0000-4000-8000-000000000001\",\n  \"accountId\": \"ACC-000123\",\n  \"customerId\": \"CUS-00045\",\n  \"transactionType\": \"TRANSFER\",\n  \"amount\": 6500.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"GT\",\n  \"channel\": \"ONLINE\",\n  \"description\": \"Pago a proveedor nacional\"\n}"
+                  "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:32:10Z\",\n  \"transactionId\": \"{{transactionId}}\",\n  \"accountId\": \"ACC-000123\",\n  \"customerId\": \"CUS-00045\",\n  \"transactionType\": \"TRANSFER\",\n  \"amount\": 6500.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"GT\",\n  \"channel\": \"ONLINE\",\n  \"description\": \"Pago a proveedor nacional\"\n}"
                 },
                 "url": "{{baseUrl}}/transactions/evaluate"
               },
@@ -169,7 +166,7 @@
                       "    pm.expect(body.data.eventId).to.be.a('string');",
                       "    pm.expect(body.data.transactionId).to.be.a('string');",
                       "    pm.expect(body.data.alerts).to.be.an('array').that.is.not.empty;",
-                      "    pm.expect(body.data.alerts[0].ruleCode).to.eql('INTERNATIONAL_TRANSFER');",
+                      "    pm.expect(body.data.alerts[0].description).to.include('Transferencia internacional');",
                       "    pm.collectionVariables.set('alertId', body.data.alerts[0].id);",
                       "});"
                     ]
@@ -184,7 +181,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"eventId\": \"1a1c7f2f-7b5f-4b2f-8b4e-3a7e2d9c8b21\",\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:35:00Z\",\n  \"transactionId\": \"a1b2c3d4-0000-4000-8000-000000000002\",\n  \"accountId\": \"ACC-000777\",\n  \"customerId\": \"CUS-00099\",\n  \"transactionType\": \"TRANSFER\",\n  \"amount\": 1200.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"US\",\n  \"channel\": \"ONLINE\",\n  \"description\": \"Transferencia a cuenta en Estados Unidos\"\n}"
+                  "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:35:00Z\",\n  \"transactionId\": \"{{transactionId}}\",\n  \"accountId\": \"ACC-000777\",\n  \"customerId\": \"CUS-00099\",\n  \"transactionType\": \"TRANSFER\",\n  \"amount\": 1200.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"US\",\n  \"channel\": \"ONLINE\",\n  \"description\": \"Transferencia a cuenta en Estados Unidos\"\n}"
                 },
                 "url": "{{baseUrl}}/transactions/evaluate"
               },
@@ -218,7 +215,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"eventId\": \"2b2d8a3a-8c6a-4c3a-9c5f-4b8f3e0d9c32\",\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:40:00Z\",\n  \"transactionId\": \"a1b2c3d4-0000-4000-8000-000000000003\",\n  \"accountId\": \"ACC-000456\",\n  \"customerId\": \"CUS-00012\",\n  \"transactionType\": \"PAYMENT\",\n  \"amount\": 250.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"GT\",\n  \"channel\": \"POS\",\n  \"description\": \"Pago en supermercado\"\n}"
+                  "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:40:00Z\",\n  \"transactionId\": \"{{transactionId}}\",\n  \"accountId\": \"ACC-000456\",\n  \"customerId\": \"CUS-00012\",\n  \"transactionType\": \"PAYMENT\",\n  \"amount\": 250.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"GT\",\n  \"channel\": \"POS\",\n  \"description\": \"Pago en supermercado\"\n}"
                 },
                 "url": "{{baseUrl}}/transactions/evaluate"
               },
@@ -250,7 +247,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:45:00Z\",\n  \"transactionId\": \"a1b2c3d4-0000-4000-8000-000000000004\",\n  \"accountId\": \"ACC-000999\",\n  \"transactionType\": \"TRANSFER\",\n  \"amount\": -50.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"MX\",\n  \"description\": \"Transacción sin eventId y con amount negativo: debe devolver 400\"\n}"
+                  "raw": "{\n  \"eventType\": \"TRANSACTION_AUTHORIZED\",\n  \"occurredAt\": \"2026-10-31T14:45:00Z\",\n  \"transactionId\": \"{{transactionId}}\",\n  \"accountId\": \"ACC-000999\",\n  \"transactionType\": \"TRANSFER\",\n  \"amount\": -50.00,\n  \"currency\": \"USD\",\n  \"originCountry\": \"GT\",\n  \"destinationCountry\": \"MX\",\n  \"description\": \"Transacción sin eventId y con amount negativo: debe devolver 400\"\n}"
                 },
                 "url": "{{baseUrl}}/transactions/evaluate"
               },

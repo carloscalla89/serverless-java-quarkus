@@ -12,5 +12,5 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 public record TransactionEvaluationResponseDto(
         UUID eventId,
         UUID transactionId,
-        List<FraudAlertDto> alerts) {
+        List<EvaluatedAlertDto> alerts) {
 }

@@ -15,19 +15,24 @@
 3. Ejecutar las carpetas en orden, dentro de `system-fraud-detector-service`:
    `00 - Health`, `01 - Evaluate`, `02 - Alerts`, `03 - Errors`.
    - `01 - Evaluate` ejecuta `POST /transactions/evaluate`; un pre-request de carpeta
-     genera `eventId` y `transactionId` aleatorios en cada ejecución (así evita la
-     idempotencia y siempre crea alertas nuevas) y guarda el primer `id` de la alerta
-     creada en la variable `alertId`, que usan el detalle y los cambios de estado de
-     `02 - Alerts`.
+     setea las variables de entorno `eventId` y `transactionId` con UUID aleatorios en
+     cada ejecución (así evita la idempotencia y siempre crea alertas nuevas) y guarda
+     el primer `id` de la alerta creada en la variable `alertId`, que usan el detalle y
+     los cambios de estado de `02 - Alerts`.
 4. Cada request envía un header `traceparent` generado en el pre-request script;
    el mismo `trace_id` aparece en los logs `[START]` / `[END]` del servicio.
 5. Knative (net-istio) enruta por el header **`Host`**. La colección lo agrega en el
-   pre-request script a partir de la variable `knativeHost` del entorno:
+   pre-request script a partir de la variable `knativeHost` del entorno, **solo si
+   `baseUrl` es local** (`localhost` / `127.0.0.1`):
    - jvm: `system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io`
    - native: `system-fraud-detector-service-native.apps.127.0.0.1.nip.io`
 
    Si falta ese header, el gateway responde **404** (no hay VirtualService que
    coincida). Para probar `native`, cambia `knativeHost` en el entorno.
+
+   > En Cloud Run (`*.run.app`) el script **no** inyecta `Host` (lo resolvería el
+   > gateway/Google y rompería el enrutamiento). Solo ajusta `baseUrl` a la URL del
+   > servicio.
 
    > Si tu versión de Postman ignorara el header `Host` manual, la alternativa es
    > poner el FQDN en la URL: `http://<knativeHost>:8080/...` (requiere que
@@ -38,8 +43,12 @@
 La ingesta ya no pasa por Kafka: el endpoint evalúa la transacción y responde
 **201** cuando crea alertas nuevas y **200** cuando no dispara reglas. En ambos casos
 `data` es `{ eventId, transactionId, alerts: [...] }` (en el 200, `alerts` va vacío).
-Los bodies de `bodies/` se usan directamente en Postman; el pre-request de la carpeta
-`01 - Evaluate` reemplaza `eventId`/`transactionId` por UUID aleatorios:
+Cada alerta es una vista delgada con `id, eventId, transactionId, ruleCode, ruleName,
+severity, transactionType, description, status, eventOccurredAt, detectedAt, traceId,
+createdAt`.
+
+Los bodies de `01 - Evaluate` referencian `{{eventId}}` y `{{transactionId}}`; el
+pre-request de la carpeta los setea en el environment con UUID aleatorios por ejecución:
 
 | Body | Resultado esperado |
 |---|---|
@@ -60,6 +69,7 @@ crea una alerta nueva (201). Para probar la idempotencia hay que repetir el `eve
 | kind jvm (`port-forward.sh jvm`, default 8080) | `http://localhost:8080/api/v1/system/fraud-detector-service` | `system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io` |
 | kind native (`port-forward.sh native`) | `http://localhost:8080/api/v1/system/fraud-detector-service` | `system-fraud-detector-service-native.apps.127.0.0.1.nip.io` |
 | `./mvnw quarkus:dev` | `http://localhost:8080/api/v1/system/fraud-detector-service` | (vacío; no pasa por Istio) |
+| Cloud Run (`*.run.app`) | `https://<servicio>-<hash>.<region>.run.app/api/v1/system/fraud-detector-service` | (no se envía; el script lo omite) |
 
 ## Newman (opcional)
 
