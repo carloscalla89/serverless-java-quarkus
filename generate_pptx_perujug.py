@@ -543,37 +543,42 @@ text(s, 0.75, 6.05, 11.83, 0.4, [{"t": "Dos servicios conviven en Cloud Run: -jv
 notes(s, "RESULTADOS (3 min). Datos reales del repo: memoria configurada 512Mi por instancia (matrix del workflow) y costo ~$0 con free tier (180k vCPU-s y 2M requests/mes) gracias a min-instances=0. El cold start es cualitativo en el slide; si en el ensayo mides los valores reales en la consola de Cloud Run, anótalos y actualiza esta diapositiva.")
 
 # ===========================================================================
-# 15. GOTCHAS
+# 15. CUÁNDO USAR NATIVE IMAGE
 # ===========================================================================
-s = content_slide("Sin filtro", "Lo que sí duele (y cómo lo resolvimos)")
-gotchas = [
-    ("1", "Build nativo lento", [{"t": "Compilar con Mandrel toma minutos. Lo absorbe el CI con caché y matrix de jobs.", "size": 12.5, "color": MUTED, "line": 1.2}]),
-    ("2", "Contrato de puerto", [{"runs": [
-        {"t": "Cloud Run inyecta ", "size": 12.5, "color": MUTED},
-        {"t": "PORT", "size": 12, "font": CODE_FONT, "bold": True, "color": PRIMARY_DARK},
-        {"t": ". En Quarkus: ", "size": 12.5, "color": MUTED},
-        {"t": "quarkus.http.port=${PORT:8080}", "size": 11, "font": CODE_FONT, "bold": True, "color": PRIMARY_DARK},
-    ], "line": 1.2}]),
-    ("3", "Probe correcto", [{"runs": [
-        {"t": "Startup probe a ", "size": 12.5, "color": MUTED},
-        {"t": "/q/health/live", "size": 12, "font": CODE_FONT, "bold": True, "color": PRIMARY_DARK},
-        {"t": " en el puerto numérico 8080.", "size": 12.5, "color": MUTED},
-    ], "line": 1.2}]),
-    ("4", "La BD en el arranque", [{"runs": [
-        {"t": "Pool perezoso (", "size": 12.5, "color": MUTED},
-        {"t": "initial-size=0", "size": 12, "font": CODE_FONT, "bold": True, "color": PRIMARY_DARK},
-        {"t": ") y Flyway fuera del cold start.", "size": 12.5, "color": MUTED},
-    ], "line": 1.2}]),
+s = content_slide("Decisión", "¿Cuándo conviene native image?")
+tradeoffs = [
+    ("Build más lento y pesado", "Minutos y más RAM en CI: Mandrel compila todo el grafo en AOT."),
+    ("Menor pico de throughput", "Sin JIT: las cargas sostenidas y de larga duración rinden más en JVM."),
+    ("Menos flexibilidad", "Reflexión y proxies se cierran en build time; depurar es más artesanal."),
 ]
-for i, (num, head, desc_paras) in enumerate(gotchas):
-    gx = 0.75 + (i % 2) * 6.03
-    gy = 2.1 + (i // 2) * 2.05
-    card(s, gx, gy, 5.8, 1.85, fill=TINT)
-    rect(s, gx + 0.3, gy + 0.28, 0.38, 0.38, fill=PRIMARY, radius=0.25)
-    text(s, gx + 0.3, gy + 0.28, 0.38, 0.38, [{"t": num, "size": 13, "bold": True, "font": HEAD_FONT, "color": WHITE, "align": PP_ALIGN.CENTER}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
-    text(s, gx + 0.85, gy + 0.28, 4.7, 0.38, [{"t": head, "size": 16.5, "bold": True, "font": HEAD_FONT, "color": INK}], anchor=MSO_ANCHOR.MIDDLE)
-    text(s, gx + 0.3, gy + 0.95, 5.2, 0.9, desc_paras)
-notes(s, "GOTCHAS (3 min). Honestidad da credibilidad. 1) El build nativo tarda y consume RAM; la matrix jvm|native permite que una variante falle sin tumbar la otra. 2) Cloud Run exige escuchar en $PORT. 3) En Knative/Cloud Run los probes deben usar el puerto numérico 8080, no un nombre. 4) Pool perezoso y Flyway externo evitan abrir la BD en el arranque.")
+usecases = [
+    ("Scale-to-zero real", "APIs serverless con tráfico intermitente donde cada cold start se nota."),
+    ("Instancias pequeñas", "Límites ajustados de memoria y CPU, o muchos servicios réplica."),
+    ("CLIs y jobs cortos", "Procesos que arrancan, hacen una tarea y terminan: el arranque manda."),
+]
+card(s, 0.75, 2.05, 5.8, 3.65, fill=CARD_GRAY)
+card(s, 6.78, 2.05, 5.8, 3.65, fill=PRIMARY)
+# Cabeceras
+text(s, 1.05, 2.28, 5.2, 0.3, [{"t": "TRADE-OFFS A CONSIDERAR", "size": 11.5, "bold": True, "font": HEAD_FONT, "color": PRIMARY, "spc": 90}])
+text(s, 7.08, 2.28, 5.2, 0.3, [{"t": "CASOS DE USO IDEALES", "size": 11.5, "bold": True, "font": HEAD_FONT, "color": WHITE, "spc": 90}])
+for i, (head, desc) in enumerate(tradeoffs):
+    y = 2.72 + i * 0.98
+    rect(s, 1.05, y + 0.07, 0.35, 0.35, fill=PRIMARY, radius=0.25)
+    text(s, 1.05, y + 0.07, 0.35, 0.35, [{"t": str(i + 1), "size": 12, "bold": True, "font": HEAD_FONT, "color": WHITE, "align": PP_ALIGN.CENTER}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
+    text(s, 1.55, y, 4.7, 0.3, [{"t": head, "size": 15.5, "bold": True, "font": HEAD_FONT, "color": INK}])
+    text(s, 1.55, y + 0.31, 4.7, 0.55, [{"t": desc, "size": 11.5, "color": MUTED, "line": 1.18}])
+for i, (head, desc) in enumerate(usecases):
+    y = 2.72 + i * 0.98
+    rect(s, 7.08, y + 0.07, 0.35, 0.35, fill=WHITE, radius=0.25)
+    text(s, 7.08, y + 0.07, 0.35, 0.35, [{"t": str(i + 1), "size": 12, "bold": True, "font": HEAD_FONT, "color": PRIMARY_DARK, "align": PP_ALIGN.CENTER}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
+    text(s, 7.58, y, 4.7, 0.3, [{"t": head, "size": 15.5, "bold": True, "font": HEAD_FONT, "color": WHITE}])
+    text(s, 7.58, y + 0.31, 4.7, 0.55, [{"t": desc, "size": 11.5, "color": SOFT_WHITE, "line": 1.18}])
+card(s, 0.75, 5.95, 11.83, 0.72, fill=TINT)
+text(s, 0.95, 5.95, 11.43, 0.72, [{"runs": [
+    {"t": "Regla práctica:  ", "size": 14.5, "bold": True, "font": HEAD_FONT, "color": PRIMARY_DARK},
+    {"t": "si dominan el cold start y la huella, native; si domina el throughput sostenido, JVM.", "size": 14.5, "color": INK},
+]}], anchor=MSO_ANCHOR.MIDDLE)
+notes(s, "DECISIÓN (3 min). No es 'native siempre': es una decisión de trade-offs. Native gana cuando el cold start y la huella de memoria dominan (APIs con scale-to-zero, instancias pequeñas, CLIs y jobs cortos). JVM gana en cargas sostenidas de alto throughput porque el JIT optimiza en caliente, y el build es mucho más rápido. En este proyecto desplegamos ambas variantes justamente para comparar. Cierra con la regla práctica y pasa al cierre.")
 
 # ===========================================================================
 # 16. CIERRE
