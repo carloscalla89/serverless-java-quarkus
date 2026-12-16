@@ -18,13 +18,13 @@ from pptx.util import Inches, Pt
 # ---------------------------------------------------------------------------
 # Paleta PeruJUG (rojo claro) y tipografías
 # ---------------------------------------------------------------------------
-PRIMARY = RGBColor.from_string("E8556D")       # rojo claro PeruJUG
-PRIMARY_DARK = RGBColor.from_string("C63A53")  # rojo claro profundo
-PRIMARY_SOFT = RGBColor.from_string("EE6F83")  # decoración sobre rojo
-PRIMARY_DEEP = RGBColor.from_string("D94560")  # decoración sobre rojo
-TINT = RGBColor.from_string("FDEDF0")          # fondo suave
-TINT2 = RGBColor.from_string("F7CBD3")
-RED_PERU = RGBColor.from_string("D91023")      # acento rojo Perú
+PRIMARY = RGBColor.from_string("D63B4A")       # rojo PeruJUG (más rojo y profundo)
+PRIMARY_DARK = RGBColor.from_string("AE2839")  # rojo profundo para textos/acentos
+PRIMARY_SOFT = RGBColor.from_string("DE5B69")  # decoración sobre rojo
+PRIMARY_DEEP = RGBColor.from_string("C83243")  # decoración sobre rojo
+TINT = RGBColor.from_string("FCEBED")          # fondo suave
+TINT2 = RGBColor.from_string("F3C8CE")
+RED_PERU = RGBColor.from_string("C8102E")      # acento rojo Perú
 INK = RGBColor.from_string("2B2B2B")
 MUTED = RGBColor.from_string("6B6B6B")
 WHITE = RGBColor.from_string("FFFFFF")
