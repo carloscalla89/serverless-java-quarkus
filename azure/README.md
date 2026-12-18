@@ -41,14 +41,20 @@ docker build (Dockerfile.<variante>, linux/amd64) ──push──► ACR emulad
 - **Docker Desktop** con **Floci-AZ** en ejecución en `http://localhost:4577`. El repo
   incluye el compose listo (`azure/docker-compose.floci-az.yml`) con lo imprescindible:
   socket de Docker montado (Container Apps y ACR levantan contenedores reales),
-  `FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false`, `FLOCI_AZ_SERVICES_ACR_MOCKED=false`
-  y estado persistente (`hybrid` + `azure/data/`):
+  `FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false`, `FLOCI_AZ_SERVICES_ACR_MOCKED=false`,
+  la consola web en `FLOCI_AZ_UI_PORT=4501` (el puerto por defecto `4500` lo ocupa la UI
+  de floci-aws) y estado persistente (`hybrid` + `azure/data/`):
 
   ```bash
   docker compose -f azure/docker-compose.floci-az.yml up -d
   ```
 
   Tras cambiar el compose: `docker compose -f azure/docker-compose.floci-az.yml up -d` otra vez.
+
+  Puertos de los dos emuladores conviviendo en la misma máquina: APIs AWS en `4566`,
+  APIs Azure en `4577`; consolas web: floci-aws en `4500`, floci-az en `4501`. La UI de
+  Floci-AZ se abre desde `http://localhost:4577/_floci/ui` (bajo demanda levanta un
+  contenedor aparte que publica el `4501`; no se añade a `ports:` del compose).
 
 - **curl** en el `PATH` (los scripts hablan con el plano ARM de Floci-AZ por curl
   directo; Floci-AZ acepta cualquier credencial, así que no hace falta `az login`).
@@ -157,6 +163,12 @@ docker ps --filter "ancestor=localhost:5000/frauddetectorlocal/system-fraud-dete
 docker logs $(docker ps -qf "name=floci-az") 2>&1 | tail -50
 ```
 
+- **La UI de Floci-AZ no arranca con `Host port 4500 is already in use`**: la consola web
+  de floci-aws ocupa el `4500` (puerto por defecto también de la UI de Floci-AZ, que se
+  levanta como contenedor aparte al abrir `http://localhost:4577/_floci/ui`). El compose
+  del repo ya lo resuelve con `FLOCI_AZ_UI_PORT=4501` (no hay que publicarlo en `ports:`);
+  si usas tu propio compose, añade esa variable y recrea el contenedor. La API (`4577`)
+  no se ve afectada: solo la consola web.
 - **`curl -H "Host: <fqdn>" http://localhost:4577/...` no responde o da 404**: verifica
   que el FQDN sea exactamente el de la app (lo imprime `deploy-containerapps.sh`), que
   Floci-AZ esté en 4577 y que `FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false`. En modo

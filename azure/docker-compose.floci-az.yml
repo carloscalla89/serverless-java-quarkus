@@ -19,6 +19,10 @@ services:
       # Persistencia del estado ARM (registros, environment, apps, secretos).
       - ./data:/app/data
     environment:
+      # Consola web (se levanta bajo demanda en http://localhost:4577/_floci/ui; es un
+      # contenedor aparte que publica su propio puerto, NO va en ports:). Va en 4501
+      # porque 4500, el puerto por defecto, la ocupa la consola web de floci-aws.
+      - FLOCI_AZ_UI_PORT=4501
       # Container Apps en modo real: cada réplica de revisión es un contenedor Docker
       # y el ingress HTTP se enruta por el puerto 4577 (scale-to-zero incluido).
       - FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false
