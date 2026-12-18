@@ -1,9 +1,0 @@
-# Namespace de la app: reusa el namespace "apps" existente del cluster
-# (Kafka se reusa del namespace "kafka" y PostgreSQL vive en "databases").
-# El apply es idempotente: no borra los otros despliegues de "apps".
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: apps
-  labels:
-    app.kubernetes.io/part-of: system-fraud-detector-service
