@@ -24,7 +24,7 @@ import jakarta.ws.rs.core.Response;
 
 // Adaptador de entrada HTTP que reemplaza al consumidor Kafka: evalúa una
 // transacción de forma síncrona y persiste las alertas de fraude. Es el disparador
-// request-driven que permite desplegar el servicio como Knative Service con scale-to-zero.
+// request-driven que permite desplegar el servicio con scale-to-zero (Cloud Run).
 @Path("/transactions")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
