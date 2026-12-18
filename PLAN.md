@@ -119,7 +119,7 @@ Todo verificado en dev (Dev Services) y en kind (`k8s-demos-cluster`):
 - REST: listado paginado, filtros, PATCH de estado, `400/404` con `ErrorResponseDto`,
   métrica `fraud_alerts_created_total{rule}` con exemplars de traza.
 - Reinicio de `postgres-fraud-0` → los datos persisten (PVC).
-- Acceso desde el host: `bash scripts/apps/system-fraud-detector/port-forward.sh` (localhost:8080).
+- Acceso desde el host: port-forward al servicio (localhost:8080).
 
 Trampas resueltas durante la ejecución: `Message<T>` exige `CompletionStage` (+`@Blocking`),
 deserializador/serializer con subclase tipada, delimitador de headers TAB en
