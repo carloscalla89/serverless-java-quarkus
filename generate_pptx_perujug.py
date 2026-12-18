@@ -521,7 +521,7 @@ text(s, 0.95, 5.65, 11.43, 0.85, [{"runs": [
     {"t": "CI/CD:  ", "size": 13, "bold": True, "font": HEAD_FONT, "color": PRIMARY_DARK},
     {"t": "git push → GitHub Actions → Artifact Registry → Cloud Run (jvm + native)", "size": 13, "color": INK},
 ]}], anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "ARQUITECTURA (3 min). Dos Knative/Cloud Run services que coexisten y comparten la misma base Neon. GitHub Actions construye ambas imágenes y las publica en Artifact Registry; Flyway aplica el esquema antes del deploy. El cliente solo conoce la URL *.run.app. Recuerda: la app no migra al arrancar (schema-management.strategy=none) para no cargar el cold start.")
+notes(s, "ARQUITECTURA (3 min). Dos Cloud Run services que coexisten y comparten la misma base Neon. GitHub Actions construye ambas imágenes y las publica en Artifact Registry; Flyway aplica el esquema antes del deploy. El cliente solo conoce la URL *.run.app. Recuerda: la app no migra al arrancar (schema-management.strategy=none) para no cargar el cold start.")
 
 # ===========================================================================
 # 14. RESULTADOS
