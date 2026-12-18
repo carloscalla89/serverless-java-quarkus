@@ -3,18 +3,30 @@
 # alerta (201), idempotencia (200) y transacción inválida (400) por HTTP.
 #
 # Uso (desde cualquier directorio):
-#   bash scripts/aws/smoke-test.sh
+#   bash scripts/aws/smoke-test.sh [jvm|native]   (default: native)
 #
-# Requisitos: curl y el servicio accesible en BASE_URL (por defecto el puerto publicado
-# por Floci en localhost:8080).
+# Requisitos: curl y el servicio accesible en BASE_URL. Por defecto usa el puerto
+# publicado por Floci para la variante: native 8080, jvm 8081.
 #
 # Variables opcionales:
-#   BASE_URL (default: http://localhost:8080/api/v1/system/fraud-detector-service)
+#   BASE_URL (default: http://localhost:<puerto de la variante>/api/v1/system/fraud-detector-service)
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BODY_DIR="$ROOT_DIR/microservices/system-fraud-detector-service/postman/bodies"
-BASE_URL="${BASE_URL:-http://localhost:8080/api/v1/system/fraud-detector-service}"
+VARIANT="${1:-native}"
+
+case "$VARIANT" in
+  jvm) DEFAULT_PORT=8081 ;;
+  native) DEFAULT_PORT=8080 ;;
+  *)
+    echo "Variante no válida: '$VARIANT'. Usa: jvm | native" >&2
+    exit 1
+    ;;
+esac
+
+PORT="${PORT:-$DEFAULT_PORT}"
+BASE_URL="${BASE_URL:-http://localhost:$PORT/api/v1/system/fraud-detector-service}"
 BASE_URL="${BASE_URL%/}"
 
 command -v curl >/dev/null 2>&1 || { echo "Falta curl en el PATH." >&2; exit 1; }
@@ -42,6 +54,7 @@ uuid_like() { # salt
   }'
 }
 
+echo "==> Smoke test variante $VARIANT en $BASE_URL"
 echo "==> Health en $BASE_URL/q/health/ready"
 HEALTH_CODE="000"
 for _ in $(seq 1 30); do
@@ -117,4 +130,4 @@ if [ "$FAILURES" -gt 0 ]; then
   echo "Smoke test con $FAILURES fallo(s)." >&2
   exit 1
 fi
-echo "Smoke test OK."
+echo "Smoke test OK ($VARIANT en $BASE_URL)."

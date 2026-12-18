@@ -1,29 +1,31 @@
 #!/usr/bin/env bash
-# Despliega system-fraud-detector-service (imagen native ya publicada en ECR) como
-# servicio ECS Fargate en Floci, apuntando a la misma base de datos Neon.
+# Despliega system-fraud-detector-service (imagen jvm o native ya publicada en ECR)
+# como servicio ECS Fargate en Floci, apuntando a la misma base de datos Neon.
+# Cada variante es un service independiente que coexiste con la otra en el cluster:
+# native publica su puerto en localhost:8080 y jvm en localhost:8081.
 #
 # Uso (desde cualquier directorio):
 #   export DB_URL="jdbc:postgresql://<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require"
 #   export DB_USER="neondb_owner" DB_PASSWORD="<password>"
-#   bash scripts/aws/deploy-ecs.sh
+#   bash scripts/aws/deploy-ecs.sh [jvm|native]   (default: native)
 #
 # Qué hace (idempotente, pensado para Floci local):
-#   1. Crea/actualiza el repositorio ECR y apunta a la imagen :native ya publicada.
+#   1. Verifica el repositorio ECR y apunta a la imagen :<variante> ya publicada.
 #   2. Crea/actualiza los secretos DB_USER y DB_PASSWORD en Secrets Manager (emulado).
-#   3. Renderiza aws/ecs/task-definition-native.json (familia Fargate, awsvpc, awslogs).
+#   3. Renderiza aws/ecs/task-definition-<variante>.json (Fargate, awsvpc, awslogs).
 #   4. Registra una nueva revisión del task definition y crea/actualiza el service ECS
 #      (desiredCount=1, launchType=FARGATE) en la subnet por defecto del VPC emulado.
 #   5. Espera a que la tarea quede RUNNING.
 #
 # Requisitos: AWS CLI, Floci en ejecución (http://localhost:4566) y la imagen publicada
-# con scripts/aws/build-and-push-native.sh. Para acceder por HTTP desde el host, Floci
-# debe arrancarse con FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true.
+# con scripts/aws/build-and-push-image.sh <variante>. Para acceder por HTTP desde el
+# host, Floci debe arrancarse con FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true.
 #
 # Variables opcionales:
 #   ECR_REPOSITORY   (default: system-fraud-detector-service)
-#   IMAGE_TAG        (default: native)
+#   IMAGE_TAG        (default: <variante>)
 #   ECS_CLUSTER      (default: fraud-detector-local)
-#   ECS_SERVICE      (default: system-fraud-detector-service-native)
+#   ECS_SERVICE      (default: system-fraud-detector-service-<variante>)
 #   SECRET_DB_USER     (default: fraud-detector/db-user)
 #   SECRET_DB_PASSWORD (default: fraud-detector/db-password)
 #   AWS_ENDPOINT_URL   (default: http://localhost:4566)
@@ -31,12 +33,28 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-TASK_TEMPLATE="$ROOT_DIR/aws/ecs/task-definition-native.json"
+VARIANT="${1:-native}"
+
+case "$VARIANT" in
+  jvm|native) ;;
+  *)
+    echo "Variante no válida: '$VARIANT'. Usa: jvm | native" >&2
+    exit 1
+    ;;
+esac
+
+if [ "$VARIANT" = "jvm" ]; then
+  DEFAULT_HOST_PORT=8081
+else
+  DEFAULT_HOST_PORT=8080
+fi
+HOST_PORT="${HOST_PORT:-$DEFAULT_HOST_PORT}"
+TASK_TEMPLATE="$ROOT_DIR/aws/ecs/task-definition-$VARIANT.json"
 
 REPO_NAME="${ECR_REPOSITORY:-system-fraud-detector-service}"
-TAG="${IMAGE_TAG:-native}"
+TAG="${IMAGE_TAG:-$VARIANT}"
 CLUSTER_NAME="${ECS_CLUSTER:-fraud-detector-local}"
-SERVICE_NAME="${ECS_SERVICE:-system-fraud-detector-service-native}"
+SERVICE_NAME="${ECS_SERVICE:-system-fraud-detector-service-$VARIANT}"
 SECRET_USER_NAME="${SECRET_DB_USER:-fraud-detector/db-user}"
 SECRET_PASS_NAME="${SECRET_DB_PASSWORD:-fraud-detector/db-password}"
 
@@ -93,7 +111,7 @@ if REPO_URI="$(aws ecr describe-repositories --repository-names "$REPO_NAME" \
     && [ -n "$REPO_URI" ] && [ "$REPO_URI" != "None" ]; then
   IMAGE_URI="${REPO_URI}:${TAG}"
 else
-  echo "No existe el repositorio ECR '$REPO_NAME'. Ejecuta primero scripts/aws/build-and-push-native.sh." >&2
+  echo "No existe el repositorio ECR '$REPO_NAME'. Ejecuta primero scripts/aws/build-and-push-image.sh $VARIANT." >&2
   exit 1
 fi
 echo "    $IMAGE_URI"
@@ -116,7 +134,7 @@ fi
 echo "    subnet: $SUBNET_ID  security group: $SECURITY_GROUP_ID"
 aws ecs create-cluster --cluster-name "$CLUSTER_NAME" --query 'cluster.clusterName' --output text >/dev/null
 
-echo "==> Task definition (familia Fargate, awsvpc, awslogs)"
+echo "==> Task definition ($VARIANT: Fargate, awsvpc, awslogs)"
 cp "$TASK_TEMPLATE" "$TMP_DIR/task-definition.json"
 replace_placeholder "$TMP_DIR/task-definition.json" "__IMAGE_URI__" "$IMAGE_URI"
 replace_placeholder "$TMP_DIR/task-definition.json" "__DB_URL__" "$DB_URL"
@@ -182,7 +200,7 @@ if [ -z "$TASK_ARN" ]; then
 fi
 
 echo
-echo "Listo. Servicio ECS: $SERVICE_NAME (cluster $CLUSTER_NAME)"
+echo "Listo. Servicio ECS: $SERVICE_NAME (cluster $CLUSTER_NAME, variante $VARIANT)"
 echo "  Tarea: $TASK_ARN"
-echo "  URL local: http://localhost:8080/api/v1/system/fraud-detector-service"
-echo "  Verifica con: bash scripts/aws/smoke-test.sh"
+echo "  URL local: http://localhost:$HOST_PORT/api/v1/system/fraud-detector-service"
+echo "  Verifica con: bash scripts/aws/smoke-test.sh $VARIANT"
