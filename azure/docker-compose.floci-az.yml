@@ -1,0 +1,28 @@
+# Floci-AZ — emulador local de Azure (http://localhost:4577) para desplegar
+# system-fraud-detector-service en Azure Container Apps (modo real con Docker).
+#
+# Uso:
+#   docker compose -f azure/docker-compose.floci-az.yml up -d
+#
+# El data plane del ACR emulado (registry:2 compartido) se publica en localhost:5000
+# (primer puerto libre del rango 5000-5099; el puerto real lo reporta la API ARM en
+# properties.localPort). El ingress de Container Apps se proxya por el puerto 4577
+# enviando el header Host: <fqdn de la app>.
+services:
+  floci-az:
+    image: floci/floci-az:latest
+    ports:
+      - "4577:4577"
+    volumes:
+      # Obligatorio: Container Apps y ACR levantan contenedores Docker reales.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Persistencia del estado ARM (registros, environment, apps, secretos).
+      - ./data:/app/data
+    environment:
+      # Container Apps en modo real: cada réplica de revisión es un contenedor Docker
+      # y el ingress HTTP se enruta por el puerto 4577 (scale-to-zero incluido).
+      - FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false
+      # ACR en modo real: registry:2 compartido, push/pull anónimo por el puerto publicado.
+      - FLOCI_AZ_SERVICES_ACR_MOCKED=false
+      # Estado en memoria con flush asíncrono cada 5 s (sobrevive reinicios del contenedor).
+      - FLOCI_AZ_STORAGE_MODE=hybrid
