@@ -1,0 +1,5 @@
+# El Maven wrapper y los scripts shell se ejecutan dentro de contenedores Linux
+# (builds Docker, Floci, Floci-AZ, CI): deben conservar finales de línea LF aunque
+# el checkout local sea Windows (core.autocrlf=true).
+mvnw text eol=lf
+*.sh text eol=lf
