@@ -32,7 +32,8 @@ El plan del proyecto está en [PLAN.md](PLAN.md) y la arquitectura de la demo en
 │       ├── task-definition-native.json  # plantilla del task definition Fargate native
 │       └── task-definition-jvm.json     # plantilla del task definition Fargate jvm
 ├── docs/
-│   └── demo2-cloudrun-mermaid.md        # diagramas de la demo en Cloud Run
+│   ├── demo-cloudrun-mermaid.md         # diagramas de la demo en Cloud Run
+│   └── demo-ecs-fargate-mermaid.md      # diagramas de la demo en ECS Fargate con Floci
 ├── PLAN.md
 └── README.md
 ```
@@ -45,6 +46,8 @@ El plan del proyecto está en [PLAN.md](PLAN.md) y la arquitectura de la demo en
 | [`microservices/system-fraud-detector-service/AGENTS.md`](microservices/system-fraud-detector-service/AGENTS.md) | Convenciones y decisiones cerradas del código |
 | [`scripts/README.md`](scripts/README.md) | Flyway externo contra Neon y scripts de despliegue (incluido AWS local con Floci) |
 | [`aws/README.md`](aws/README.md) | Despliegue local en AWS: GraalVM native en ECS Fargate emulado con Floci |
+| [`docs/demo-cloudrun-mermaid.md`](docs/demo-cloudrun-mermaid.md) | Diagramas Mermaid de la demo en Cloud Run y GitHub Actions |
+| [`docs/demo-ecs-fargate-mermaid.md`](docs/demo-ecs-fargate-mermaid.md) | Diagramas Mermaid de la demo en ECS Fargate local con Floci (jvm y native) |
 | [`microservices/system-fraud-detector-service/postman/README.md`](microservices/system-fraud-detector-service/postman/README.md) | Colección y entorno Postman |
 | [`PLAN.md`](PLAN.md) | Plan completo del proyecto |
 | [`AGENTS.md`](AGENTS.md) | Convenciones del repo y entorno |

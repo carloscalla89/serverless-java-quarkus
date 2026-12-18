@@ -11,6 +11,9 @@ el repositorio **ECR emulado**, los secretos del **Secrets Manager emulado** y l
 | `native` | `docker/Dockerfile.native` (GraalVM/Mandrel) | `system-fraud-detector-service-native` | `cpu=512` (0.5 vCPU) / `memory=1024` MiB | `localhost:8080` |
 | `jvm` | `docker/Dockerfile.jvm` (UBI9 + run-java.sh) | `system-fraud-detector-service-jvm` | `cpu=1024` (1 vCPU) / `memory=2048` MiB | `localhost:8081` |
 
+Diagramas Mermaid de la demo (versión simplificada y completa):
+[`docs/demo-ecs-fargate-mermaid.md`](../docs/demo-ecs-fargate-mermaid.md).
+
 ```
 docker build (Dockerfile.<variante>, linux/amd64) ──push──► ECR emulado (localhost:4566)
                                                                   │ pull al lanzar la tarea
