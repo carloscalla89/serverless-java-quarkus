@@ -1,12 +1,11 @@
 # Plan — system-fraud-detector-service
 
-Microservicio Quarkus que evalúa transacciones de fraude por HTTP (`POST /transactions/evaluate`) y persiste alertas en PostgreSQL, con Clean Architecture + Arquitectura Hexagonal y despliegue en kind (Kubernetes).
+Microservicio Quarkus que evalúa transacciones de fraude por HTTP (`POST /transactions/evaluate`) y persiste alertas en PostgreSQL, con Clean Architecture + Arquitectura Hexagonal y despliegue serverless en Google Cloud Run.
 
-> **Nota (PoC Knative Serving):** la ingesta por Kafka se retiró del microservicio para
-> poder desplegarlo como servicio serverless request-driven. Las secciones históricas
-> sobre Kafka describen la infraestructura que **se conserva** en kind (`k8s/kafka/`),
-> pero la app ya no la consume. El plan de despliegue con Knative está en
-> [`PLAN-KNATIVE.md`](PLAN-KNATIVE.md).
+> **Nota:** la ingesta por Kafka se retiró del microservicio para hacerlo puramente
+> request-driven (scale-to-zero). Las secciones históricas sobre Kafka describen la
+> infraestructura que se movió al repo del curso `2026_IV_QRK_INSTRUCTOR`; la app no
+> la consume y la base de datos es Neon.
 
 ## Decisiones cerradas
 
@@ -20,12 +19,11 @@ Microservicio Quarkus que evalúa transacciones de fraude por HTTP (`POST /trans
 | Persistencia | PostgreSQL 16 + Flyway + Panache bloqueante |
 | Idempotencia | `UNIQUE (event_id, rule_code)` + `INSERT ... ON CONFLICT DO NOTHING` |
 | Tests | Sin suite automatizada; verificación manual con Postman/curl/SQL/scripts |
-| Namespaces | `apps` (app, reusa el namespace existente); reusa `databases` (Postgres `postgres-fraud`) y `kafka` (broker existente) |
-| Kafka k8s | Se conserva el Kafka existente del cluster (apache/kafka:3.8.0, PVC) y el Job `fraud-topics`; la app ya no lo consume |
-| Postgres k8s | StatefulSet `postgres-fraud` + PVC 5Gi + Secret en `databases` |
-| Acceso HTTP | Port-forward (`localhost:8080`); Ingress nginx mantenido en el repo para clusters con ingress-nginx |
-| Imagen | `docker build` + `kind load docker-image` (cluster `k8s-demos-cluster`); variantes jvm y native en `k8s/apps/system-fraud-detector/overlays/` |
-| Variantes | jvm y native coexisten (sufijo `-jvm`/`-native`) compartiendo BD; difieren solo en imagen y recursos/probes |
+| Base de datos | Neon (PostgreSQL serverless); credenciales por variables de entorno (no están en el repo) |
+| Esquema | Flyway externo (`scripts/db/migrate-neon.sh`); la app no migra al arrancar |
+| Despliegue | Google Cloud Run (scale-to-zero); acceso HTTP por la URL `*.run.app` del servicio |
+| Imagen | `docker build` con `docker/Dockerfile.jvm` / `docker/Dockerfile.native` |
+| Variantes | jvm y native como servicios independientes (sufijo `-jvm`/`-native`) compartiendo BD; difieren solo en imagen y recursos |
 | Postman | Colección `jconfGuate26` (carpeta `system-fraud-detector-service`) + entorno `jconfGuate26-env` + `bodies/`; solo REST |
 
 ## Contrato del evento
@@ -74,7 +72,6 @@ jconfGuate26/
 │       ├── pom.xml, mvnw, .mvn/
 │       ├── docker/ (Dockerfile.jvm, Dockerfile.native, dockerignores)
 │       ├── postman/ (colección, entorno, bodies/, README.md)
-│       ├── script/ (build-*.sh, send-sample-events.sh, port-forward-local.sh, port-forward-local-down.sh)
 │       ├── src/main/java/com/system/frauddetectorservice/
 │       │   ├── domain/{model,service,dto}
 │       │   ├── application/
@@ -82,16 +79,11 @@ jconfGuate26/
 │       ├── src/main/resources/ (application*.properties, db/migration/)
 │       ├── AGENTS.md
 │       └── README.md
-├── k8s/
-│   ├── namespace.yaml
-│   ├── apps/system-fraud-detector/ (kustomize: base/ + overlays/{jvm,native})
-│   ├── db/ (postgres-secret, postgres-service, postgres-statefulset)
-│   ├── kafka/ (kafka-service, kafka-statefulset, kafka-topics-job, kafka-ui, kafka-ui-ingress)
-│   └── README.md
+├── docs/
+│   └── demo2-cloudrun-mermaid.md (diagramas de la demo en Cloud Run)
 ├── scripts/
-│   ├── README.md (convención: infra/ + apps/<servicio>/)
-│   ├── infra/ (deploy.sh: namespace + Postgres; deploy-kafka.sh: Kafka + tópicos; install-knative.sh)
-│   └── apps/system-fraud-detector/ (build-and-load-image.sh, deploy-kind.sh, port-forward.sh)
+│   ├── README.md
+│   └── db/ (migrate-neon.sh: Flyway independiente contra Neon)
 └── README.md
 ```
 
@@ -135,32 +127,23 @@ deserializador/serializer con subclase tipada, delimitador de headers TAB en
 `VARCHAR` en lugar de `CHAR`, propiedades de reintento por canal
 (`mp.messaging.incoming.*.retry-attempts`) y exporter OTel `cdi` por defecto (no `otlp`).
 
-## Pruebas locales contra el cluster (sin Dev Services)
+## Pruebas locales (datasource en Neon, sin Dev Services)
 
-`microservices/system-fraud-detector-service/script/port-forward-local.sh` expone
-solo el PostgreSQL del cluster kind en el host:
-
-| Recurso | Local | Detalle |
-|---|---|---|
-| Postgres | `localhost:5432` | `postgres-fraud`, base `fraud-detector-db`, user `fraud` |
-
-```bash
-bash microservices/system-fraud-detector-service/script/port-forward-local.sh
-# ... y para apagarlo (libera 5432):
-bash microservices/system-fraud-detector-service/script/port-forward-local-down.sh
-```
-
-Y en otra terminal:
+El perfil `dev` apunta al PostgreSQL serverless de **Neon** leyendo `DB_URL`, `DB_USER`
+y `DB_PASSWORD` del entorno (las credenciales no están en el repo):
 
 ```bash
 cd microservices/system-fraud-detector-service
+export DB_URL="jdbc:postgresql://<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require"
+export DB_USER="neondb_owner"
+export DB_PASSWORD="<password>"
 ./mvnw quarkus:dev
 ```
 
-Notas: `quarkus:dev` aplica el perfil `dev` automáticamente, así que la conexión a
-`localhost:5432` ya está en `src/main/resources/application-dev.properties` (sin flags
-`-D...`). Definir `quarkus.datasource.jdbc.url` desactiva Dev Services y enruta al
-Postgres del cluster. La ingesta es HTTP (`POST /transactions/evaluate`), no Kafka.
+Notas: `quarkus:dev` aplica el perfil `dev` automáticamente (sin flags `-D...`).
+Definir `quarkus.datasource.jdbc.url` desactiva Dev Services y enruta a Neon. El
+esquema lo aplica Flyway externo (`scripts/db/migrate-neon.sh`). La ingesta es HTTP
+(`POST /transactions/evaluate`), no Kafka.
 
 ## Verificación final
 
@@ -173,22 +156,21 @@ Postgres del cluster. La ingesta es HTTP (`POST /transactions/evaluate`), no Kaf
    Health → Evaluate → Alerts → Errors, con `alertId` encadenado.
 7. Logs con `trace_id` del header `traceparent`.
 
-> El despliegue en kind como **Knative Serving** está detallado en
-> [`PLAN-KNATIVE.md`](PLAN-KNATIVE.md) (2 variantes jvm/native, net-istio, scale-to-zero).
+> El despliegue serverless (scale-to-zero) tiene como destino **Google Cloud Run**; la
+> arquitectura de la demo está en [`docs/demo2-cloudrun-mermaid.md`](docs/demo2-cloudrun-mermaid.md).
 
-## Cambio a request-driven (PoC Knative Serving)
+## Cambio a request-driven
 
-Para desplegar el servicio como Knative Service con scale-to-zero se retiró el
+Para desplegar el servicio como servicio serverless con scale-to-zero se retiró el
 acoplamiento a Kafka:
 
 - Se eliminó `infrastructure/input/kafka/` (consumidor, deserializador/serializer y extractor de traza).
 - Se añadió `infrastructure/input/rest/TransactionEvaluationResource`:
   `POST /transactions/evaluate` → **201** con alertas nuevas, **200** con `data: []`.
 - Se quitó `quarkus-messaging-kafka` y toda la configuración `mp.messaging.*` / `kafka.*`.
-- Manifiestos: sin `wait-for-kafka` ni `KAFKA_BOOTSTRAP_SERVERS`; overlays sin env de tópico/grupo/DLQ.
+- Manifiestos (histórico): sin `wait-for-kafka` ni `KAFKA_BOOTSTRAP_SERVERS`. Esos
+  manifiestos Kubernetes ya no existen en el repo: el despliegue es Cloud Run.
 - Postman: la carpeta `01 - Evaluate` (HTTP) reemplaza a `03 - Kafka events`.
-- **No se tocó** `k8s/kafka/*`, `k8s/db/*`, `k8s/namespace.yaml` ni `scripts/infra/deploy.sh`
-  (posteriormente el deploy de Kafka se separó en `scripts/infra/deploy-kafka.sh`).
 
-Validación local (sin desplegar en kind): `port-forward-local.sh` (solo Postgres) +
-`./mvnw quarkus:dev` + verificaciones manuales con curl/Postman.
+Validación local: `./mvnw quarkus:dev` con el datasource apuntando a Neon
+(`DB_URL`/`DB_USER`/`DB_PASSWORD`) + verificaciones manuales con curl/Postman.

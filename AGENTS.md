@@ -1,13 +1,13 @@
 # AGENTS.md — jconfGuate26 (repo raíz)
 
-Repo demo de un único microservicio Quarkus (`system-fraud-detector-service`) más su
-despliegue en Kubernetes (kind). Todo el código de aplicación vive en
-`microservices/system-fraud-detector-service/`; el resto (`k8s/`, `scripts/`,
-`PLAN.md`, `PLAN-KNATIVE.md`, `README.md`) es el envoltorio de despliegue.
+Repo demo de un único microservicio Quarkus (`system-fraud-detector-service`). Todo el
+código de aplicación vive en `microservices/system-fraud-detector-service/`; el resto
+(`scripts/`, `docs/`, `PLAN.md`, `README.md`) es el envoltorio de build/despliegue.
 
-> **Nota (PoC Knative Serving):** el microservicio es **request-driven**: recibe la
-> transacción por HTTP (`POST /transactions/evaluate`) y ya no consume Kafka. La
-> infraestructura Kafka del cluster se **conserva**, pero ninguna app la usa.
+> **Nota:** el microservicio es **request-driven**: recibe la transacción por HTTP
+> (`POST /transactions/evaluate`); no consume Kafka. El destino de despliegue es
+> **Google Cloud Run** (scale-to-zero); la arquitectura de la demo está en
+> `docs/demo2-cloudrun-mermaid.md`.
 
 **Antes de tocar código del servicio, lee su propio AGENTS.md**
 (`microservices/system-fraud-detector-service/AGENTS.md`), que documenta la
@@ -30,84 +30,44 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 - Cada commit incluye **solo los archivos del cambio en curso**; no se arrastran
   cambios ajenos que ya estuvieran en el índice.
 
-## Entorno y cluster
+## Entorno
 
-- Despliegue en el cluster kind **`k8s-demos-cluster`** (sobreescrito con `KIND_CLUSTER_NAME`).
-- La app va al namespace `apps` del cluster (ya existe y convive con otros servicios).
-- **La base de datos es Neon** (PostgreSQL serverless), no un Postgres en kind.
-- **La app no consume Kafka**: la infraestructura Kafka/Postgres de kind se movió al
-  repo del curso `2026_IV_QRK_INSTRUCTOR`.
-- **No hay ingress-nginx ni MetalLB** en este cluster: el acceso desde el host es por
-  port-forward o NodePort al **gateway Istio** (`istio-ingressgateway`, `80:31366`) con
-  el header `Host` del Knative Service. La app se despliega como **Knative Serving**
-  (net-istio sobre el Istio 1.31 ya instalado); Knative crea el Service/Route/VirtualService.
+- **La base de datos es Neon** (PostgreSQL serverless); sus credenciales no están en el
+  repo y llegan por variables de entorno (`DB_URL`, `DB_USER`, `DB_PASSWORD`).
+- **La app no consume Kafka.**
+- El esquema lo aplica **Flyway externo**: `bash scripts/db/migrate-neon.sh`
+  (la app arranca con `schema-management.strategy=none`).
+- Imágenes: `docker/Dockerfile.jvm` y `docker/Dockerfile.native` en el módulo del
+  servicio (build multi-stage; el native compila con Mandrel dentro del builder).
 
-## Flujo de despliegue (desde la raíz)
+## Despliegue (Cloud Run)
 
-La infraestructura base (namespace de la app) y Knative Serving se despliegan aparte
-del microservicio:
-
-```bash
-bash scripts/infra/deploy.sh                                            # namespace apps (una vez)
-bash scripts/infra/install-knative.sh                                   # Knative Serving + net-istio (una vez)
-bash scripts/apps/system-fraud-detector/build-and-load-image.sh jvm     # mvn/docker build + kind load + nueva revisión; o: native
-bash scripts/apps/system-fraud-detector/deploy-kind.sh jvm              # Knative Service (jvm|native); pueden coexistir
-bash scripts/apps/system-fraud-detector/port-forward.sh jvm 8080        # gateway Istio en http://localhost:8080
-```
-
-- `port-forward.sh [jvm|native] [puerto]` toma variante y puerto opcionales; default
-  **jvm 8080** (si 8080 está ocupado, pasa otro puerto, p. ej. 8090). Expone el
-  `istio-ingressgateway`; el acceso se hace con el header `Host` del Knative Service.
-- Verificar alertas evaluando una transacción por HTTP:
-  ```bash
-  curl -X POST http://localhost:8080/api/v1/system/fraud-detector-service/transactions/evaluate \
-    -H "Host: system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io" \
-    -H "Content-Type: application/json" \
-    --data @microservices/system-fraud-detector-service/postman/bodies/event-high-amount.json
-  ```
-
-## Gotchas del despliegue
-
-- **Secret de la BD en `apps`**: `postgres-credentials` (credenciales de Neon) vive en
-  el namespace `apps` y lo comparten jvm y native (`k8s/apps/system-fraud-detector/shared/`).
-  Se aplica aparte con `apply-secrets.sh` (ver el gotcha de credenciales).
-- **Variantes coexistentes**: jvm y native son 2 Knative Services con sufijo
-  (`-jvm`/`-native`), así que pueden correr a la vez compartiendo la misma BD de Neon.
-- **Knative + Kustomize**: `nameSuffix` no reescribe `envFrom`/`secretKeyRef` dentro de un
-  `serving.knative.dev/v1 Service`; por eso el ConfigMap/Secret son compartidos y se
-  aplican aparte (`shared/`).
-- **Imagen local sin registry**: el tag es fijo (`:jvm`/`:native`); tras rebuildear hay
-  que forzar una nueva revisión (`build-and-load-image.sh` parchea `demo/restartedAt`).
-- **Sin `initContainers`**: Knative no los soporta por defecto; se retiró
-  `wait-for-postgres` (Neon está siempre disponible).
-- **Cold start**: el esquema ya está migrado por el Flyway externo
-  (`scripts/db/migrate-neon.sh`); el nativo arranca en ms y la JVM en segundos.
+- Despliegue como servicios Cloud Run independientes por variante (`-jvm`/`-native`),
+  compartiendo la misma BD de Neon. La app escucha en `$PORT`
+  (`quarkus.http.port=${PORT:8080}`).
+- **Credenciales de la BD fuera del repo**: en Cloud Run van por Secret Manager
+  (`--set-secrets`) o variables de entorno; la URL sin credenciales puede ir como
+  env var (`QUARKUS_DATASOURCE_JDBC_URL`).
 - **Cold start mínimo (sin instancias calientes)**: pool perezoso
   (`quarkus.datasource.jdbc.initial-size=0` / `min-size=0`, `max-size=5`) para no
   abrir la BD en el boot, y en Cloud Run `--cpu-boost` (CPU extra solo durante el
   arranque) con `--startup-probe` sobre `/q/health/live`. Sin `min-instances`.
-- **Imágenes locales + Knative**: Knative resuelve tag→digest contra el registry; con
-  `kind load` y sin registry da `401` (`RevisionFailed`) ⇒ usar el prefijo
-  **`kind.local/`** (incluido en `registries-skipping-tag-resolving`).
-- **Puertos/probes en Knative 1.23**: el `name` del puerto del contenedor debe ser vacío,
-  `http1` o `h2c`; los probes deben usar el puerto **numérico 8080** (Knative renombra el
-  puerto a `user-port` y no reescribe el `startupProbe` con nombre).
-- **Credenciales de la BD fuera del repo**: el ConfigMap lleva la URL de Neon (sin
-  credenciales) y el Secret `postgres-credentials` se aplica aparte con
-  `scripts/apps/system-fraud-detector/apply-secrets.sh` (lee `NEON_DB_USER` y
-  `NEON_DB_PASSWORD`). `shared/secret.yaml` es solo plantilla y kustomize no lo aplica.
-- **Persistencia**: la BD vive en Neon, así que sobrevive a reinicios/redeploys y a
-  `kind delete cluster`.
+- **Persistencia**: la BD vive en Neon, así que sobrevive a reinicios/redeploys.
 - Para inspeccionar la BD usa el dashboard de Neon o `psql` con la `DB_URL` del proyecto.
-- Bajo Git Bash, los `kubectl exec` con scripts requieren `MSYS_NO_PATHCONV=1`.
 
 ## Tests / verificación
 
 - **No hay suite de tests automatizados.** La verificación es manual (Postman + curl + SQL).
-  El build oficial usa `-DskipTests` (`scripts/apps/system-fraud-detector/build-and-load-image.sh`).
+  El build de imágenes usa `-DskipTests`.
 - Colección Postman **`jconfGuate26`** en `microservices/system-fraud-detector-service/postman/`
   (carpeta `system-fraud-detector-service`: Health → Evaluate → Alerts → Errors,
   encadenando `alertId`; entorno `jconfGuate26-env`).
+- Verificar alertas evaluando una transacción por HTTP:
+  ```bash
+  curl -X POST https://<servicio>-<hash>.<region>.run.app/api/v1/system/fraud-detector-service/transactions/evaluate \
+    -H "Content-Type: application/json" \
+    --data @microservices/system-fraud-detector-service/postman/bodies/event-high-amount.json
+  ```
 
 ## Desarrollo local (datasource en Neon)
 

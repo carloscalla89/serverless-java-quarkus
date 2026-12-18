@@ -8,10 +8,9 @@ alertas en PostgreSQL (`fraud-detector-db`, tabla `fraud_alert`). También expon
 consulta. Arquitectura: Clean Architecture + Hexagonal (puertos en `domain`, adaptadores
 en `infrastructure`).
 
-> **Nota (PoC Knative Serving):** la ingesta por Kafka se retiró del servicio para
-> desplegarlo como **Knative Service** con scale-to-zero. La infraestructura Kafka/Postgres
-> de kind se movió al repo del curso `2026_IV_QRK_INSTRUCTOR`. El plan de la migración
-> está en `PLAN-KNATIVE.md` (raíz del repo).
+> **Nota:** la ingesta por Kafka se retiró del servicio: es puramente **request-driven**,
+> pensado para desplegarlo con scale-to-zero en **Google Cloud Run**. La infraestructura
+> Kafka/Postgres de kind se movió al repo del curso `2026_IV_QRK_INSTRUCTOR`.
 
 ## Layout
 
@@ -80,11 +79,9 @@ Base: `/api/v1/system/fraud-detector-service`
 | `fraud.rules.velocity.enabled` | false |
 
 En dev el datasource apunta al PostgreSQL serverless de **Neon** leyendo `DB_URL`,
-`DB_USER` y `DB_PASSWORD` del entorno (`application-dev.properties`); en kind/Cloud
-Run llega por variables de entorno (URL en
-`k8s/apps/system-fraud-detector/shared/configmap.yaml` y credenciales en el Secret
-`postgres-credentials`, que aplica
-`scripts/apps/system-fraud-detector/apply-secrets.sh`).
+`DB_USER` y `DB_PASSWORD` del entorno (`application-dev.properties`); en Cloud Run
+llega por variables de entorno y Secret Manager (la URL sin credenciales como env var,
+`DB_USER`/`DB_PASSWORD` como secretos; las credenciales no están en el repo).
 
 ## Comandos
 
@@ -96,19 +93,16 @@ export DB_URL=... DB_USER=... DB_PASSWORD=...   # credenciales de Neon (no se co
 ./mvnw quarkus:dev                      # dev apunta al PostgreSQL serverless (Neon)
 ```
 
-Desde la raíz del repo (build de imagen + kind load + despliegue como Knative Service):
+Build de imágenes (desde la carpeta del módulo):
 
 ```bash
-bash scripts/infra/deploy.sh                                      # namespace apps (una vez)
-bash scripts/infra/install-knative.sh                             # Knative Serving + net-istio (una vez)
-bash scripts/apps/system-fraud-detector/build-and-load-image.sh [jvm|native]
-bash scripts/apps/system-fraud-detector/deploy-kind.sh [jvm|native]
-bash scripts/apps/system-fraud-detector/port-forward.sh [jvm|native] [puerto]   # gateway Istio
+docker build -f docker/Dockerfile.jvm    -t system-fraud-detector-service:jvm .
+docker build -f docker/Dockerfile.native -t system-fraud-detector-service:native .   # Mandrel 25, tarda varios minutos
 ```
 
-El acceso desde el host lleva el header `Host` del Knative Service, p. ej.
-`Host: system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io` (el plan de la
-migración está en `PLAN-KNATIVE.md` en la raíz del repo).
+El despliegue es en **Google Cloud Run** (servicios independientes por variante,
+`-jvm`/`-native`, compartiendo la misma BD de Neon); la app escucha en `$PORT`
+(`quarkus.http.port=${PORT:8080}`).
 
 ## Verificación manual
 
@@ -117,5 +111,6 @@ migración está en `PLAN-KNATIVE.md` en la raíz del repo).
    devuelve 201 con la alerta; una transacción normal devuelve 200 con `data.alerts: []`
    (y el `eventId`/`transactionId` evaluados); un evento inválido devuelve 400 con
    `ErrorResponseDto`.
-3. En kind: `ksvc` `Ready`, health UP, alertas persistidas, reenvío sin duplicados
-   (con header `Host`), Postman pasa Health → Evaluate → Alerts → Errors.
+3. En Cloud Run: servicio `Ready`, health UP (startup probe en `/q/health/live`),
+   alertas persistidas, reenvío sin duplicados, Postman pasa Health → Evaluate →
+   Alerts → Errors contra la URL `*.run.app`.

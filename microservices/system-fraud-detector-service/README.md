@@ -3,10 +3,10 @@
 Microservicio Quarkus 3.40.1.1 (Java 21) **request-driven**: recibe una transacción por
 HTTP (`POST /transactions/evaluate`), evalúa reglas de fraude y registra alertas en
 PostgreSQL. Expone además REST de consulta. El enfoque request-driven permite desplegarlo
-como Knative Service (scale-to-zero).
+en plataformas serverless con scale-to-zero (**Google Cloud Run**).
 
-> La ingesta por Kafka se retiró del servicio para simplificar el PoC de Knative Serving.
-> La infraestructura Kafka de kind se conserva, pero este microservicio ya no la consume.
+> La ingesta por Kafka se retiró del servicio: es puramente request-driven y la base de
+> datos es Neon (PostgreSQL serverless).
 
 ## Reglas de negocio
 
@@ -70,19 +70,19 @@ Colección `jconfGuate26` (carpeta `system-fraud-detector-service`) y entorno
 
 ## Imágenes
 
-Desde la raíz del repo:
+Desde la carpeta del módulo:
 
 ```bash
-bash scripts/apps/system-fraud-detector/build-and-load-image.sh jvm     # docker/Dockerfile.jvm
-bash scripts/apps/system-fraud-detector/build-and-load-image.sh native  # docker/Dockerfile.native (Mandrel 25)
+docker build -f docker/Dockerfile.jvm    -t system-fraud-detector-service:jvm .
+docker build -f docker/Dockerfile.native -t system-fraud-detector-service:native .   # Mandrel 25, tarda varios minutos
 ```
 
-## Despliegue en kind
+## Despliegue en Cloud Run
 
-Infra compartida: `bash scripts/infra/deploy.sh`; Knative Serving:
-`bash scripts/infra/install-knative.sh`; app:
-`bash scripts/apps/system-fraud-detector/deploy-kind.sh [jvm|native]` (Knative Service).
-Acceso desde el host: `bash scripts/apps/system-fraud-detector/port-forward.sh [jvm|native] [puerto]`
-con header `Host: system-fraud-detector-service-<variante>.apps.127.0.0.1.nip.io`.
-Ver el README de la raíz del repositorio, `../../k8s/README.md` y
-`../../PLAN-KNATIVE.md`.
+Las variantes jvm y native se despliegan como servicios Cloud Run independientes
+(`-jvm`/`-native`) compartiendo la misma BD de Neon. La app escucha en `$PORT`
+(`quarkus.http.port=${PORT:8080}`); el esquema lo aplica Flyway externo
+(`scripts/db/migrate-neon.sh`) y las credenciales llegan por Secret Manager/env vars.
+Para minimizar el cold start: pool perezoso (`initial-size=0`/`min-size=0`),
+`--cpu-boost` y startup probe sobre `/q/health/live`. Ver el README de la raíz del
+repositorio y `../../docs/demo2-cloudrun-mermaid.md`.
