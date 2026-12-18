@@ -22,18 +22,26 @@ El plan del proyecto está en [PLAN.md](PLAN.md) y la arquitectura de la demo en
 │   ├── README.md                        # scripts de apoyo
 │   ├── db/
 │   │   └── migrate-neon.sh              # Flyway independiente contra Neon
-│   └── aws/
-│       ├── build-and-push-image.sh      # [jvm|native] build + push al ECR emulado de Floci
-│       ├── deploy-ecs.sh                # [jvm|native] ECS Fargate emulado en Floci
+│   ├── aws/
+│   │   ├── build-and-push-image.sh      # [jvm|native] build + push al ECR emulado de Floci
+│   │   ├── deploy-ecs.sh                # [jvm|native] ECS Fargate emulado en Floci
+│   │   └── smoke-test.sh                # [jvm|native] verificación HTTP del despliegue local
+│   └── azure/
+│       ├── build-and-push-image.sh      # [jvm|native] build + push al ACR emulado de Floci-AZ
+│       ├── deploy-containerapps.sh      # [jvm|native] Container Apps emulado en Floci-AZ
 │       └── smoke-test.sh                # [jvm|native] verificación HTTP del despliegue local
 ├── aws/
 │   ├── README.md                        # guía Floci (ECS Fargate + ECR + Secrets Manager)
 │   └── ecs/
 │       ├── task-definition-native.json  # plantilla del task definition Fargate native
 │       └── task-definition-jvm.json     # plantilla del task definition Fargate jvm
+├── azure/
+│   ├── README.md                        # guía Floci-AZ (Container Apps + ACR)
+│   └── docker-compose.floci-az.yml      # compose del emulador Floci-AZ (modo real)
 ├── docs/
 │   ├── demo-cloudrun-mermaid.md         # diagramas de la demo en Cloud Run
-│   └── demo-ecs-fargate-mermaid.md      # diagramas de la demo en ECS Fargate con Floci
+│   ├── demo-ecs-fargate-mermaid.md      # diagramas de la demo en ECS Fargate con Floci
+│   └── demo-containerapps-mermaid.md    # diagramas de la demo en Container Apps con Floci-AZ
 ├── PLAN.md
 └── README.md
 ```
@@ -44,10 +52,12 @@ El plan del proyecto está en [PLAN.md](PLAN.md) y la arquitectura de la demo en
 |---|---|
 | [`microservices/system-fraud-detector-service/README.md`](microservices/system-fraud-detector-service/README.md) | Arquitectura, endpoints, contrato del evento y build JVM/native del servicio |
 | [`microservices/system-fraud-detector-service/AGENTS.md`](microservices/system-fraud-detector-service/AGENTS.md) | Convenciones y decisiones cerradas del código |
-| [`scripts/README.md`](scripts/README.md) | Flyway externo contra Neon y scripts de despliegue (incluido AWS local con Floci) |
+| [`scripts/README.md`](scripts/README.md) | Flyway externo contra Neon y scripts de despliegue (AWS local con Floci y Azure local con Floci-AZ) |
 | [`aws/README.md`](aws/README.md) | Despliegue local en AWS: GraalVM native en ECS Fargate emulado con Floci |
+| [`azure/README.md`](azure/README.md) | Despliegue local en Azure: jvm y native en Container Apps emulado con Floci-AZ |
 | [`docs/demo-cloudrun-mermaid.md`](docs/demo-cloudrun-mermaid.md) | Diagramas Mermaid de la demo en Cloud Run y GitHub Actions |
 | [`docs/demo-ecs-fargate-mermaid.md`](docs/demo-ecs-fargate-mermaid.md) | Diagramas Mermaid de la demo en ECS Fargate local con Floci (jvm y native) |
+| [`docs/demo-containerapps-mermaid.md`](docs/demo-containerapps-mermaid.md) | Diagramas Mermaid de la demo en Container Apps local con Floci-AZ (jvm y native) |
 | [`microservices/system-fraud-detector-service/postman/README.md`](microservices/system-fraud-detector-service/postman/README.md) | Colección y entorno Postman |
 | [`PLAN.md`](PLAN.md) | Plan completo del proyecto |
 | [`AGENTS.md`](AGENTS.md) | Convenciones del repo y entorno |
@@ -152,6 +162,39 @@ bash scripts/aws/smoke-test.sh jvm
 La API queda en `http://localhost:8080/api/v1/system/fraud-detector-service` (native) y
 `http://localhost:8081/api/v1/system/fraud-detector-service` (jvm). Detalle del flujo,
 recursos emulados y troubleshooting en [aws/README.md](aws/README.md).
+
+## Despliegue local en Azure (Floci-AZ, variantes jvm y native)
+
+Las mismas imágenes **native** y **jvm** también se despliegan en un **Azure emulado
+local** con [Floci-AZ](https://floci.io/floci-az/) en Docker Desktop: **Azure Container
+Apps** + **ACR** emulados, conectados a la misma BD de Neon. Cada variante es una
+Container App independiente en el mismo managed environment, con **scale-to-zero**
+(`minReplicas=0`: Floci-AZ arranca la réplica en el primer request). El ingress de ambas
+se llama por el puerto `4577` distinguiéndolas con el header `Host: <fqdn>`.
+
+```bash
+# Floci-AZ en http://localhost:4577 (compose del repo, modo real con Docker)
+docker compose -f azure/docker-compose.floci-az.yml up -d
+
+# 1. Build + push al ACR emulado (jvm|native; default native)
+bash scripts/azure/build-and-push-image.sh native
+bash scripts/azure/build-and-push-image.sh jvm
+
+# 2. Resource group + managed environment + Container App (secretos db-user/db-password)
+export DB_URL="jdbc:postgresql://<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require"
+export DB_USER="neondb_owner" DB_PASSWORD="<password>"
+bash scripts/azure/deploy-containerapps.sh native   # imprime su FQDN
+bash scripts/azure/deploy-containerapps.sh jvm      # imprime su FQDN
+
+# 3. Prueba de humo HTTP (health, 201, 200 idempotente, 400)
+bash scripts/azure/smoke-test.sh native
+bash scripts/azure/smoke-test.sh jvm
+```
+
+La API queda en `http://localhost:4577/api/v1/system/fraud-detector-service` con
+`Host: <fqdn de la variante>`. Detalle del flujo, recursos emulados y troubleshooting en
+[azure/README.md](azure/README.md); diagramas en
+[docs/demo-containerapps-mermaid.md](docs/demo-containerapps-mermaid.md).
 
 ## Scale-to-zero
 

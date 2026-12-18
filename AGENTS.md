@@ -81,6 +81,34 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
   con `hostPort=8081`.
 - Guía completa y troubleshooting: `aws/README.md`.
 
+## Despliegue local en Azure (Floci-AZ)
+
+- Emulador **Floci-AZ** en Docker Desktop (`http://localhost:4577`); las mismas
+  variantes **native** y **jvm** como **Azure Container Apps** con ACR emulado,
+  conectadas a la misma BD de Neon. Cada variante es una Container App independiente
+  (`system-fraud-detector-service-<variante>`) en el managed environment
+  `fraud-detector-local`; el ingress no publica puertos fijos: se llama por el puerto
+  `4577` con el header `Host: <fqdn de la app>`.
+- El compose del repo es `azure/docker-compose.floci-az.yml`: socket de Docker montado,
+  `FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false` y `FLOCI_AZ_SERVICES_ACR_MOCKED=false`
+  (modo real; en modo mocked no se lanzan contenedores) y estado `hybrid` en `azure/data/`
+  (gitignore).
+- Scripts (requieren solo `curl`; el plano ARM se llama por curl directo, Floci-AZ
+  acepta cualquier credencial y no hace falta `az login`). El primer argumento es la
+  variante `[jvm|native]` (default `native`):
+  ```bash
+  bash scripts/azure/build-and-push-image.sh [jvm|native]        # build + push al ACR emulado (localhost:5000, anónimo)
+  DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/azure/deploy-containerapps.sh [jvm|native]
+  bash scripts/azure/smoke-test.sh [jvm|native]                  # health, 201, 200, 400
+  ```
+- El JSON de la Container App se construye en `deploy-containerapps.sh` (heredoc con
+  escape; no se versionan `DB_URL` ni credenciales): secretos `db-user`/`db-password` en
+  `configuration.secrets` referenciados por `secretRef`, `DB_URL`/`PORT` como env,
+  ingress externo `targetPort 8080`, `scale` `minReplicas=0`/`maxReplicas=5`
+  (scale-to-zero: el primer request despierta la réplica) y `revisionSuffix` con
+  timestamp en cada redeploy (modo `Single`).
+- Guía completa y troubleshooting: `azure/README.md`.
+
 ## Tests / verificación
 
 - **No hay suite de tests automatizados.** La verificación es manual (Postman + curl + SQL).
