@@ -136,7 +136,7 @@ EXISTING_SERVICE="$(aws ecs describe-services --cluster "$CLUSTER_NAME" --servic
 
 if [ -n "$EXISTING_SERVICE" ] && [ "$EXISTING_SERVICE" != "None" ]; then
   aws ecs update-service \
-    --cluster "$CLUSTER_NAME" --service-name "$SERVICE_NAME" \
+    --cluster "$CLUSTER_NAME" --service "$SERVICE_NAME" \
     --task-definition "$TASK_DEF_ARN" --desired-count 1 \
     --force-new-deployment \
     --deployment-configuration "$DEPLOYMENT_CONFIGURATION" \
