@@ -1,21 +1,28 @@
 # AGENTS.md — serverless-java-quarkus (repo raíz)
 
-Repo demo de un único microservicio Quarkus (`system-fraud-detector-service`). Todo el
-código de aplicación vive en `microservices/system-fraud-detector-service/`; el resto
-(`scripts/`, `docs/`, `PLAN.md`, `README.md`) es el envoltorio de build/despliegue.
+Repo demo de un único microservicio Quarkus (`system-fraud-detector-service`) desplegado en
+**tres demos** que comparten la misma BD de Neon: Cloud Run (nube real, guía `CLOUDRUN.md`),
+AWS local emulada con Floci (guía `aws/README.md`) y Azure local emulada con Floci-AZ
+(guía `azure/README.md`). Todo el código de aplicación vive en
+`microservices/system-fraud-detector-service/`; el resto (`scripts/`, `aws/`, `azure/`,
+`docs/`, `CLOUDRUN.md`, `PLAN.md`, `README.md`) es el envoltorio de build/despliegue.
 
 > **Nota:** el microservicio es **request-driven**: recibe la transacción por HTTP
-> (`POST /transactions/evaluate`); no consume Kafka. El destino de despliegue es
-> **Google Cloud Run** (scale-to-zero); la arquitectura de la demo está en
-> `docs/demo-cloudrun-mermaid.md`.
+> (`POST /transactions/evaluate`); no consume Kafka. La demo de referencia es
+> **Google Cloud Run** (scale-to-zero); la arquitectura de cada demo está en
+> `docs/demo-cloudrun-mermaid.md`, `docs/demo-ecs-fargate-mermaid.md` y
+> `docs/demo-containerapps-mermaid.md`.
 
-**Antes de tocar código del servicio, lee su propio AGENTS.md**
-(`microservices/system-fraud-detector-service/AGENTS.md`), que documenta la
-arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
+**Antes de tocar código del servicio, lee su README**
+(`microservices/system-fraud-detector-service/README.md`), que documenta la
+arquitectura Clean/Hexagonal, los endpoints, el contrato del evento y los comandos Maven.
 
 ## Convención
 
 - Docs, commits y comentarios en **español**.
+- **Finales de línea LF** para `mvnw` y los `*.sh` (fijado en `.gitattributes`): se
+  ejecutan dentro de contenedores Linux y con `core.autocrlf=true` un checkout los
+  convertiría a CRLF, rompiendo el build native (`./mvnw: /bin/sh^M: bad interpreter`).
 
 ## Commits
 
@@ -42,6 +49,8 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 
 ## Despliegue (Cloud Run)
 
+- Guía completa y pipeline: `CLOUDRUN.md` y `.github/workflows/cloud-run.yml` (build+push
+  al Artifact Registry, Flyway externo y deploy por matrix `jvm|native`).
 - Despliegue como servicios Cloud Run independientes por variante (`-jvm`/`-native`),
   compartiendo la misma BD de Neon. La app escucha en `$PORT`
   (`quarkus.http.port=${PORT:8080}`).
@@ -92,7 +101,9 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 - El compose del repo es `azure/docker-compose.floci-az.yml`: socket de Docker montado,
   `FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false` y `FLOCI_AZ_SERVICES_ACR_MOCKED=false`
   (modo real; en modo mocked no se lanzan contenedores) y estado `hybrid` en `azure/data/`
-  (gitignore).
+  (gitignore). La consola web usa `FLOCI_AZ_UI_PORT=4501` porque el `4500` por defecto lo
+  ocupa la UI de floci-aws; la UI se abre desde `http://localhost:4577/_floci/ui` (contenedor
+  aparte, no va en `ports:` del compose).
 - Scripts (requieren solo `curl`; el plano ARM se llama por curl directo, Floci-AZ
   acepta cualquier credencial y no hace falta `az login`). El primer argumento es la
   variante `[jvm|native]` (default `native`):
@@ -113,6 +124,9 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 
 - **No hay suite de tests automatizados.** La verificación es manual (Postman + curl + SQL).
   El build de imágenes usa `-DskipTests`.
+- Verificación de las demos locales: `bash scripts/aws/smoke-test.sh [jvm|native]` y
+  `bash scripts/azure/smoke-test.sh [jvm|native]` (health UP, 201 con alerta `HIGH_AMOUNT`,
+  200 idempotente y 400 inválido contra la BD de Neon real).
 - Colección Postman **`serverless-java-quarkus`** en `microservices/system-fraud-detector-service/postman/`
   (carpeta `system-fraud-detector-service`: Health → Evaluate → Alerts → Errors,
   encadenando `alertId`; entorno `serverless-java-quarkus-env`).
