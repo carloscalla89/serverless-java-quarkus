@@ -168,6 +168,12 @@ docker logs $(docker ps -qf "name=floci-az") 2>&1 | tail -50
   desde `localhost:<localPort>` (el registry emulado publica el puerto en el host).
   Comprueba con `docker pull localhost:5000/frauddetectorlocal/system-fraud-detector-service:native`.
   Si tu Docker no resuelve `localhost:5000`, usa `127.0.0.1:5000` al pushear y redespliega.
+- **El build native falla con `./mvnw: /bin/sh^M: bad interpreter`**: el checkout de
+  Windows (`core.autocrlf=true`) convirtió `mvnw` a CRLF y el contenedor Linux no puede
+  ejecutarlo. El repo ya incluye `.gitattributes` (`mvnw`/`*.sh` con `eol=lf`); si tu
+  copia sigue en CRLF, re-normaliza con `rm microservices/system-fraud-detector-service/mvnw
+  && git checkout -- microservices/system-fraud-detector-service/mvnw`. La variante jvm
+  no lo sufre porque su Dockerfile usa el `mvn` de la imagen base, no el wrapper.
 - **La app arranca pero el health da `DOWN`**: la app abre la conexión a Neon de forma
   perezosa; verifica que `DB_URL` apunte a Neon con `sslmode=require` y que los secretos
   `db-user`/`db-password` sean válidos (`POST .../containerApps/<app>/listSecrets`).
