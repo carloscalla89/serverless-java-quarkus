@@ -10,7 +10,7 @@ Architecture + Hexagonal. Se despliega en **Google Cloud Run** (scale-to-zero) y
 > (`scripts/db/migrate-neon.sh`); la app no migra al arrancar.
 
 El plan del proyecto está en [PLAN.md](PLAN.md) y la arquitectura de la demo en
-[docs/demo2-cloudrun-mermaid.md](docs/demo2-cloudrun-mermaid.md).
+[docs/demo-cloudrun-mermaid.md](docs/demo-cloudrun-mermaid.md).
 
 ## Layout
 

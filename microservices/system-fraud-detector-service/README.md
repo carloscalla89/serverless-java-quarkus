@@ -85,7 +85,7 @@ Las variantes jvm y native se despliegan como servicios Cloud Run independientes
 (`scripts/db/migrate-neon.sh`) y las credenciales llegan por Secret Manager/env vars.
 Para minimizar el cold start: pool perezoso (`initial-size=0`/`min-size=0`),
 `--cpu-boost` y startup probe sobre `/q/health/live`. Ver el README de la raíz del
-repositorio y `../../docs/demo2-cloudrun-mermaid.md`.
+repositorio y `../../docs/demo-cloudrun-mermaid.md`.
 
 ## Despliegue local en AWS (Floci)
 

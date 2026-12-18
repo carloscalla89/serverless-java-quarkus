@@ -7,7 +7,7 @@ código de aplicación vive en `microservices/system-fraud-detector-service/`; e
 > **Nota:** el microservicio es **request-driven**: recibe la transacción por HTTP
 > (`POST /transactions/evaluate`); no consume Kafka. El destino de despliegue es
 > **Google Cloud Run** (scale-to-zero); la arquitectura de la demo está en
-> `docs/demo2-cloudrun-mermaid.md`.
+> `docs/demo-cloudrun-mermaid.md`.
 
 **Antes de tocar código del servicio, lee su propio AGENTS.md**
 (`microservices/system-fraud-detector-service/AGENTS.md`), que documenta la
