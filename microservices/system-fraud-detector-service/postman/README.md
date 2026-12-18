@@ -54,6 +54,7 @@ crea una alerta nueva (201). Para probar la idempotencia hay que repetir el `eve
 | Escenario | baseUrl |
 |---|---|
 | `./mvnw quarkus:dev` | `http://localhost:8080/api/v1/system/fraud-detector-service` |
+| AWS local (Floci ECS native, puerto publicado de Floci) | `http://localhost:8080/api/v1/system/fraud-detector-service` |
 | Cloud Run jvm (`*.run.app`) | `https://system-fraud-detector-service-jvm-<hash>.<region>.run.app/api/v1/system/fraud-detector-service` |
 | Cloud Run native (`*.run.app`) | `https://system-fraud-detector-service-native-<hash>.<region>.run.app/api/v1/system/fraud-detector-service` |
 

@@ -86,3 +86,11 @@ Las variantes jvm y native se despliegan como servicios Cloud Run independientes
 Para minimizar el cold start: pool perezoso (`initial-size=0`/`min-size=0`),
 `--cpu-boost` y startup probe sobre `/q/health/live`. Ver el README de la raíz del
 repositorio y `../../docs/demo2-cloudrun-mermaid.md`.
+
+## Despliegue local en AWS (Floci)
+
+La variante **native** también se puede desplegar como ECS Fargate en un AWS emulado con
+Floci (Docker Desktop): ECR y Secrets Manager emulados contra la misma BD de Neon. Desde
+la raíz del repo: `scripts/aws/build-and-push-native.sh`,
+`scripts/aws/deploy-ecs.sh` (con `DB_URL`/`DB_USER`/`DB_PASSWORD`) y
+`scripts/aws/smoke-test.sh`. Guía: `../../aws/README.md`.

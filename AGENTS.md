@@ -55,6 +55,29 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 - **Persistencia**: la BD vive en Neon, así que sobrevive a reinicios/redeploys.
 - Para inspeccionar la BD usa el dashboard de Neon o `psql` con la `DB_URL` del proyecto.
 
+## Despliegue local en AWS (Floci)
+
+- Emulador **Floci** en Docker Desktop (`http://localhost:4566`); solo variante **native**
+  (`docker/Dockerfile.native`, GraalVM/Mandrel) como **ECS Fargate** con ECR y Secrets
+  Manager emulados, conectada a la misma BD de Neon.
+- El compose de Floci debe definir
+  `FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true` (expone la tarea en
+  `localhost:8080`) y `FLOCI_SERVICES_ECR_URI_STYLE=path` (registry en
+  `localhost:4566/...`, evita `*.localhost`).
+- Scripts (requieren AWS CLI en el `PATH`; fijan por defecto endpoint/región/credenciales
+  dummy de Floci):
+  ```bash
+  bash scripts/aws/build-and-push-native.sh                       # build + push al ECR emulado
+  DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh  # task def + service ECS
+  bash scripts/aws/smoke-test.sh                                  # health, 201, 200, 400
+  ```
+- `aws/ecs/task-definition-native.json` es plantilla con placeholders; `deploy-ecs.sh` la
+  renderiza en temporal (no se versionan `DB_URL` ni ARN de secretos). El task definition
+  es Fargate `awsvpc` (`512` CPU / `1024` MiB), `awslogs` en
+  `/ecs/system-fraud-detector-service`; `DB_URL` va como env y `DB_USER`/`DB_PASSWORD`
+  como `secrets` desde Secrets Manager emulado.
+- Guía completa y troubleshooting: `aws/README.md`.
+
 ## Tests / verificación
 
 - **No hay suite de tests automatizados.** La verificación es manual (Postman + curl + SQL).

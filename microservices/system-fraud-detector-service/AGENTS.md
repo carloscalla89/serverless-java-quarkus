@@ -102,7 +102,8 @@ docker build -f docker/Dockerfile.native -t system-fraud-detector-service:native
 
 El despliegue es en **Google Cloud Run** (servicios independientes por variante,
 `-jvm`/`-native`, compartiendo la misma BD de Neon); la app escucha en `$PORT`
-(`quarkus.http.port=${PORT:8080}`).
+(`quarkus.http.port=${PORT:8080}`). La variante native también se puede desplegar como
+ECS Fargate en el AWS emulado local con Floci (ver `../../../aws/README.md`).
 
 ## Verificación manual
 
