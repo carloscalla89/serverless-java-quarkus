@@ -5,7 +5,7 @@
 | Archivo | Uso |
 |---|---|
 | `system-fraud-detector-service.postman_collection.json` | Colección `jconfGuate26` con la carpeta `system-fraud-detector-service` (Health, Evaluate, Alerts, Errors) |
-| `system-fraud-detector-service-env.postman_environment.json` | Entorno `jconfGuate26-env` con `baseUrl` (gateway en `localhost:8080`) y `knativeHost` (FQDN del Knative Service) |
+| `system-fraud-detector-service-env.postman_environment.json` | Entorno `jconfGuate26-env` con `baseUrl` (API del servicio en local o Cloud Run) |
 | `bodies/` | Payloads de transacciones usados por `01 - Evaluate` (y fuente de los JSON de ejemplo) |
 
 ## Uso
@@ -21,22 +21,9 @@
      los cambios de estado de `02 - Alerts`.
 4. Cada request envía un header `traceparent` generado en el pre-request script;
    el mismo `trace_id` aparece en los logs `[START]` / `[END]` del servicio.
-5. Knative (net-istio) enruta por el header **`Host`**. La colección lo agrega en el
-   pre-request script a partir de la variable `knativeHost` del entorno, **solo si
-   `baseUrl` es local** (`localhost` / `127.0.0.1`):
-   - jvm: `system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io`
-   - native: `system-fraud-detector-service-native.apps.127.0.0.1.nip.io`
-
-   Si falta ese header, el gateway responde **404** (no hay VirtualService que
-   coincida). Para probar `native`, cambia `knativeHost` en el entorno.
-
-   > En Cloud Run (`*.run.app`) el script **no** inyecta `Host` (lo resolvería el
-   > gateway/Google y rompería el enrutamiento). Solo ajusta `baseUrl` a la URL del
-   > servicio.
-
-   > Si tu versión de Postman ignorara el header `Host` manual, la alternativa es
-   > poner el FQDN en la URL: `http://<knativeHost>:8080/...` (requiere que
-   > `*.127.0.0.1.nip.io` resuelva a `127.0.0.1` por DNS).
+5. Ajusta `baseUrl` según el escenario (ver tabla de entornos): en local apunta a
+   `http://localhost:8080/...` (`./mvnw quarkus:dev`) y en Cloud Run a la URL
+   `https://<servicio>-<hash>.<region>.run.app/...` del servicio desplegado.
 
 ## Ingesta por HTTP (`POST /transactions/evaluate`)
 
@@ -64,12 +51,11 @@ crea una alerta nueva (201). Para probar la idempotencia hay que repetir el `eve
 
 ## Entornos
 
-| Escenario | baseUrl | knativeHost |
-|---|---|---|
-| kind jvm (`port-forward.sh jvm`, default 8080) | `http://localhost:8080/api/v1/system/fraud-detector-service` | `system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io` |
-| kind native (`port-forward.sh native`) | `http://localhost:8080/api/v1/system/fraud-detector-service` | `system-fraud-detector-service-native.apps.127.0.0.1.nip.io` |
-| `./mvnw quarkus:dev` | `http://localhost:8080/api/v1/system/fraud-detector-service` | (vacío; no pasa por Istio) |
-| Cloud Run (`*.run.app`) | `https://<servicio>-<hash>.<region>.run.app/api/v1/system/fraud-detector-service` | (no se envía; el script lo omite) |
+| Escenario | baseUrl |
+|---|---|
+| `./mvnw quarkus:dev` | `http://localhost:8080/api/v1/system/fraud-detector-service` |
+| Cloud Run jvm (`*.run.app`) | `https://system-fraud-detector-service-jvm-<hash>.<region>.run.app/api/v1/system/fraud-detector-service` |
+| Cloud Run native (`*.run.app`) | `https://system-fraud-detector-service-native-<hash>.<region>.run.app/api/v1/system/fraud-detector-service` |
 
 ## Newman (opcional)
 

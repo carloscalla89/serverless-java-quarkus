@@ -13,19 +13,13 @@
         "exec": [
           "// Genera un traceparent W3C por request para probar la propagación de la traza",
           "const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');",
-          "pm.variables.set('traceparent', `00-${hex(32)}-${hex(16)}-01`);",
-          "// Knative (net-istio) enruta por el header Host: debe ser el FQDN del Knative Service.",
-          "// Solo se envía si baseUrl es local (port-forward); en Cloud Run (*.run.app) se omite.",
-          "const baseUrl = pm.variables.get('baseUrl') || '';",
-          "const knativeHost = pm.variables.get('knativeHost');",
-          "if (/localhost|127\\.0\\.0\\.1/.test(baseUrl) && knativeHost) { pm.request.headers.upsert({ key: 'Host', value: knativeHost }); }"
+          "pm.variables.set('traceparent', `00-${hex(32)}-${hex(16)}-01`);"
         ]
       }
     }
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8080/api/v1/system/fraud-detector-service" },
-    { "key": "knativeHost", "value": "system-fraud-detector-service-jvm.apps.127.0.0.1.nip.io" },
     { "key": "alertId", "value": "" },
     { "key": "accountId", "value": "ACC-000123" },
     { "key": "page", "value": "1" },
