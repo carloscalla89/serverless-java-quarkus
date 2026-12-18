@@ -57,25 +57,28 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 
 ## Despliegue local en AWS (Floci)
 
-- Emulador **Floci** en Docker Desktop (`http://localhost:4566`); solo variante **native**
-  (`docker/Dockerfile.native`, GraalVM/Mandrel) como **ECS Fargate** con ECR y Secrets
-  Manager emulados, conectada a la misma BD de Neon.
+- Emulador **Floci** en Docker Desktop (`http://localhost:4566`); variantes **native**
+  (`docker/Dockerfile.native`, GraalVM/Mandrel) y **jvm** (`docker/Dockerfile.jvm`) como
+  **ECS Fargate** con ECR y Secrets Manager emulados, conectadas a la misma BD de Neon.
+  Cada variante es un service independiente que coexiste con la otra: native publica en
+  `localhost:8080` y jvm en `localhost:8081`.
 - El compose de Floci debe definir
-  `FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true` (expone la tarea en
-  `localhost:8080`) y `FLOCI_SERVICES_ECR_URI_STYLE=path` (registry en
+  `FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true` (expone las tareas en
+  `localhost:8080`/`8081`) y `FLOCI_SERVICES_ECR_URI_STYLE=path` (registry en
   `localhost:4566/...`, evita `*.localhost`).
 - Scripts (requieren AWS CLI en el `PATH`; fijan por defecto endpoint/región/credenciales
-  dummy de Floci):
+  dummy de Floci). El primer argumento es la variante `[jvm|native]` (default `native`):
   ```bash
-  bash scripts/aws/build-and-push-native.sh                       # build + push al ECR emulado
-  DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh  # task def + service ECS
-  bash scripts/aws/smoke-test.sh                                  # health, 201, 200, 400
+  bash scripts/aws/build-and-push-image.sh [jvm|native]          # build + push al ECR emulado
+  DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh [jvm|native]
+  bash scripts/aws/smoke-test.sh [jvm|native]                    # health, 201, 200, 400
   ```
-- `aws/ecs/task-definition-native.json` es plantilla con placeholders; `deploy-ecs.sh` la
-  renderiza en temporal (no se versionan `DB_URL` ni ARN de secretos). El task definition
-  es Fargate `awsvpc` (`512` CPU / `1024` MiB), `awslogs` en
-  `/ecs/system-fraud-detector-service`; `DB_URL` va como env y `DB_USER`/`DB_PASSWORD`
-  como `secrets` desde Secrets Manager emulado.
+- `aws/ecs/task-definition-<variante>.json` son plantillas con placeholders;
+  `deploy-ecs.sh` las renderiza en temporal (no se versionan `DB_URL` ni ARN de secretos).
+  Ambas son Fargate `awsvpc` con `awslogs` en `/ecs/system-fraud-detector-service` y
+  comparten secretos `DB_USER`/`DB_PASSWORD` (Secrets Manager emulado) y `DB_URL` (env);
+  native usa `512` CPU / `1024` MiB (hostPort 8080 implícito) y jvm `1024` / `2048` MiB
+  con `hostPort=8081`.
 - Guía completa y troubleshooting: `aws/README.md`.
 
 ## Tests / verificación

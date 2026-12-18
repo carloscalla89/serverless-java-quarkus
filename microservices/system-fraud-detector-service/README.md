@@ -89,8 +89,9 @@ repositorio y `../../docs/demo2-cloudrun-mermaid.md`.
 
 ## Despliegue local en AWS (Floci)
 
-La variante **native** también se puede desplegar como ECS Fargate en un AWS emulado con
-Floci (Docker Desktop): ECR y Secrets Manager emulados contra la misma BD de Neon. Desde
-la raíz del repo: `scripts/aws/build-and-push-native.sh`,
-`scripts/aws/deploy-ecs.sh` (con `DB_URL`/`DB_USER`/`DB_PASSWORD`) y
-`scripts/aws/smoke-test.sh`. Guía: `../../aws/README.md`.
+La variante **native** (y también la **jvm**) se puede desplegar como ECS Fargate en un
+AWS emulado con Floci (Docker Desktop): ECR y Secrets Manager emulados contra la misma BD
+de Neon. Desde la raíz del repo:
+`scripts/aws/build-and-push-image.sh [jvm|native]`,
+`scripts/aws/deploy-ecs.sh [jvm|native]` (con `DB_URL`/`DB_USER`/`DB_PASSWORD`) y
+`scripts/aws/smoke-test.sh [jvm|native]`. Guía: `../../aws/README.md`.

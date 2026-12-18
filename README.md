@@ -23,13 +23,14 @@ El plan del proyecto está en [PLAN.md](PLAN.md) y la arquitectura de la demo en
 │   ├── db/
 │   │   └── migrate-neon.sh              # Flyway independiente contra Neon
 │   └── aws/
-│       ├── build-and-push-native.sh     # build native + push al ECR emulado de Floci
-│       ├── deploy-ecs.sh                # ECS Fargate emulado en Floci
-│       └── smoke-test.sh                # verificación HTTP del despliegue local
+│       ├── build-and-push-image.sh      # [jvm|native] build + push al ECR emulado de Floci
+│       ├── deploy-ecs.sh                # [jvm|native] ECS Fargate emulado en Floci
+│       └── smoke-test.sh                # [jvm|native] verificación HTTP del despliegue local
 ├── aws/
 │   ├── README.md                        # guía Floci (ECS Fargate + ECR + Secrets Manager)
 │   └── ecs/
-│       └── task-definition-native.json  # plantilla del task definition Fargate
+│       ├── task-definition-native.json  # plantilla del task definition Fargate native
+│       └── task-definition-jvm.json     # plantilla del task definition Fargate jvm
 ├── docs/
 │   └── demo2-cloudrun-mermaid.md        # diagramas de la demo en Cloud Run
 ├── PLAN.md
@@ -118,30 +119,36 @@ recursos recomendados:
 | jvm | `docker/Dockerfile.jvm` (UBI9 + run-java.sh) | segundos | 1 vCPU / 1 Gi |
 | native | `docker/Dockerfile.native` (Mandrel 25) | milisegundos | 1 vCPU / 512 Mi |
 
-## Despliegue local en AWS (Floci, imagen native)
+## Despliegue local en AWS (Floci, variantes jvm y native)
 
-Además de Cloud Run, la imagen **native** (GraalVM/Mandrel) se puede desplegar en un
-**AWS emulado local** con [Floci](https://floci.io/floci/) en Docker Desktop: ECS Fargate
-+ ECR + Secrets Manager emulados, conectados a la misma BD de Neon.
+Además de Cloud Run, las imágenes **native** (GraalVM/Mandrel) y **jvm** se pueden
+desplegar en un **AWS emulado local** con [Floci](https://floci.io/floci/) en Docker
+Desktop: ECS Fargate + ECR + Secrets Manager emulados, conectados a la misma BD de Neon.
+Cada variante es un service independiente y coexisten: native en `localhost:8080` y jvm en
+`localhost:8081`.
 
 ```bash
 # Floci en http://localhost:4566 (compose con FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true
 # y FLOCI_SERVICES_ECR_URI_STYLE=path) y AWS CLI en el PATH.
 
-# 1. Build native + push al ECR emulado
-bash scripts/aws/build-and-push-native.sh
+# 1. Build + push al ECR emulado (jvm|native; default native)
+bash scripts/aws/build-and-push-image.sh native
+bash scripts/aws/build-and-push-image.sh jvm
 
 # 2. Task definition + service ECS Fargate (secretos en Secrets Manager emulado)
 export DB_URL="jdbc:postgresql://<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require"
 export DB_USER="neondb_owner" DB_PASSWORD="<password>"
-bash scripts/aws/deploy-ecs.sh
+bash scripts/aws/deploy-ecs.sh native   # http://localhost:8080
+bash scripts/aws/deploy-ecs.sh jvm      # http://localhost:8081
 
 # 3. Prueba de humo HTTP (health, 201, 200 idempotente, 400)
-bash scripts/aws/smoke-test.sh
+bash scripts/aws/smoke-test.sh native
+bash scripts/aws/smoke-test.sh jvm
 ```
 
-La API queda en `http://localhost:8080/api/v1/system/fraud-detector-service`. Detalle del
-flujo, recursos emulados y troubleshooting en [aws/README.md](aws/README.md).
+La API queda en `http://localhost:8080/api/v1/system/fraud-detector-service` (native) y
+`http://localhost:8081/api/v1/system/fraud-detector-service` (jvm). Detalle del flujo,
+recursos emulados y troubleshooting en [aws/README.md](aws/README.md).
 
 ## Scale-to-zero
 

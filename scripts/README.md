@@ -16,9 +16,9 @@ scripts/
 ├── db/
 │   └── migrate-neon.sh                 # Flyway independiente contra Neon
 ├── aws/
-│   ├── build-and-push-native.sh        # build native + push al ECR emulado de Floci
-│   ├── deploy-ecs.sh                   # task definition + service ECS Fargate en Floci
-│   └── smoke-test.sh                   # health, 201 con alerta, 200 idempotente, 400
+│   ├── build-and-push-image.sh         # [jvm|native] build + push al ECR emulado de Floci
+│   ├── deploy-ecs.sh                   # [jvm|native] task definition + service ECS Fargate en Floci
+│   └── smoke-test.sh                   # [jvm|native] health, 201 con alerta, 200 idempotente, 400
 └── README.md
 ```
 
@@ -43,17 +43,23 @@ Requisitos: Docker Desktop con Floci en `http://localhost:4566` (compose con
 `FLOCI_SERVICES_ECR_URI_STYLE=path`) y AWS CLI en el `PATH`. Los scripts asumen los
 valores por defecto de Floci (`AWS_ENDPOINT_URL=http://localhost:4566`,
 `AWS_DEFAULT_REGION=us-east-1`, credenciales dummy) si no están en el entorno.
+Todas las variantes (`jvm|native`, default `native`) pueden coexistir como services
+independientes: native publica en `localhost:8080` y jvm en `localhost:8081`.
 
 | Script | Uso | Qué hace |
 |---|---|---|
-| `aws/build-and-push-native.sh` | `bash scripts/aws/build-and-push-native.sh` | Crea el repo ECR si falta, `docker login`, `docker build` de `docker/Dockerfile.native` (`linux/amd64`) y `docker push` como `:native`. Default: `jvm` no aplica; tag `native`. |
-| `aws/deploy-ecs.sh` | `DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh` | Crea/actualiza secretos (`DB_USER`/`DB_PASSWORD`) en Secrets Manager, renderiza `aws/ecs/task-definition-native.json`, registra revisión y crea/actualiza el service ECS Fargate; espera la tarea `RUNNING`. |
-| `aws/smoke-test.sh` | `bash scripts/aws/smoke-test.sh` | Verifica por HTTP `http://localhost:8080/...`: health UP, `POST /transactions/evaluate` 201 con `HIGH_AMOUNT`, reenvío 200 idempotente y `event-invalid.json` 400. |
+| `aws/build-and-push-image.sh` | `bash scripts/aws/build-and-push-image.sh [jvm\|native]` | Crea el repo ECR si falta, `docker login`, `docker build` de `docker/Dockerfile.<variante>` (`linux/amd64`) y `docker push` con tag `:<variante>`. Default: `native`. |
+| `aws/deploy-ecs.sh` | `DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh [jvm\|native]` | Crea/actualiza secretos (`DB_USER`/`DB_PASSWORD`) en Secrets Manager, renderiza `aws/ecs/task-definition-<variante>.json`, registra revisión y crea/actualiza el service `system-fraud-detector-service-<variante>` en ECS Fargate; espera la tarea `RUNNING`. |
+| `aws/smoke-test.sh` | `bash scripts/aws/smoke-test.sh [jvm\|native]` | Verifica por HTTP (`localhost:8080` native / `localhost:8081` jvm): health UP, `POST /transactions/evaluate` 201 con `HIGH_AMOUNT`, reenvío 200 idempotente y `event-invalid.json` 400. |
 
 ```bash
-bash scripts/aws/build-and-push-native.sh
-DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh
-bash scripts/aws/smoke-test.sh
+bash scripts/aws/build-and-push-image.sh native   # o: jvm
+DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh native
+bash scripts/aws/smoke-test.sh native
+
+bash scripts/aws/build-and-push-image.sh jvm      # coexiste con native en 8081
+DB_URL=... DB_USER=... DB_PASSWORD=... bash scripts/aws/deploy-ecs.sh jvm
+bash scripts/aws/smoke-test.sh jvm
 ```
 
 Detalle del flujo, recursos emulados y troubleshooting: [`../aws/README.md`](../aws/README.md).
