@@ -126,12 +126,13 @@ aws ecs describe-services --cluster fraud-detector-local --services system-fraud
 aws ecs list-tasks --cluster fraud-detector-local --service-name system-fraud-detector-service-native \
   --desired-status RUNNING --query 'taskArns' --output text
 
-# Logs de la app (CloudWatch emulado)
-aws logs describe-log-streams --log-group-name /ecs/system-fraud-detector-service \
-  --query 'logStreams[].logStreamName' --output text
-aws logs get-log-events --log-group-name /ecs/system-fraud-detector-service \
-  --log-stream-name <stream> --query 'events[].message' --output text
+# Logs: Floci crea el grupo /ecs/system-fraud-detector-service y streamea la salida de
+# la tarea; en Floci 2.5.0 la API de lectura emulada (DescribeLogStreams/FilterLogEvents)
+# no resuelve esos streams, así que revisa el stdout del contenedor de Floci:
+docker logs floci-floci-1 2>&1 | grep "\[ecs:system-fraud-detector-service-native"
 ```
+
+> Ajusta el nombre `floci-floci-1` al de tu contenedor (`docker ps | grep floci`).
 
 - **`curl http://localhost:8080` no responde pero la tarea está `RUNNING`**: falta
   `FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true` en el compose de Floci (o no se
