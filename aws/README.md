@@ -122,7 +122,7 @@ curl -X POST http://localhost:8081/api/v1/system/fraud-detector-service/transact
   --data @microservices/system-fraud-detector-service/postman/bodies/event-high-amount.json
 ```
 
-En Postman, el entorno `jconfGuate26-env` apunta por defecto a
+En Postman, el entorno `serverless-java-quarkus-env` apunta por defecto a
 `http://localhost:8080/api/v1/system/fraud-detector-service` (native); para la variante
 JVM usa `http://localhost:8081/api/v1/system/fraud-detector-service`.
 

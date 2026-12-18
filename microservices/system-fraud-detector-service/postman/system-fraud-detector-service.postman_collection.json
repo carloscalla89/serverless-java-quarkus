@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "8f2b1c4d-5e6a-4b7c-8d9e-0f1a2b3c4d5e",
-    "name": "JconfGuate26",
-    "description": "Colección raíz de jconfGuate26. Contiene la carpeta `system-fraud-detector-service` con los contratos REST del detector de fraude. Ejecutar sus subcarpetas en orden: 00 - Health, 01 - Evaluate, 02 - Alerts, 03 - Errors. `01 - Evaluate` crea las alertas vía `POST /transactions/evaluate` (201 cuando hay alertas nuevas) y encadena `alertId`; `02 - Alerts` también lo encadena desde el listado.",
+    "name": "serverless-java-quarkus",
+    "description": "Colección raíz de serverless-java-quarkus. Contiene la carpeta `system-fraud-detector-service` con los contratos REST del detector de fraude. Ejecutar sus subcarpetas en orden: 00 - Health, 01 - Evaluate, 02 - Alerts, 03 - Errors. `01 - Evaluate` crea las alertas vía `POST /transactions/evaluate` (201 cuando hay alertas nuevas) y encadena `alertId`; `02 - Alerts` también lo encadena desde el listado.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [

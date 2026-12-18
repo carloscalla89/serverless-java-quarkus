@@ -1,4 +1,4 @@
-# jconfGuate26 — system-fraud-detector-service
+# serverless-java-quarkus — system-fraud-detector-service
 
 Backend request-driven que evalúa transacciones de fraude por HTTP
 (`POST /transactions/evaluate`) y registra alertas en PostgreSQL. Arquitectura Clean
@@ -92,8 +92,8 @@ curl -X POST \
 psql "postgresql://<usuario>:<password>@<ep-...>.aws.neon.tech/fraud-detector-db?sslmode=require" \
   -c "SELECT rule_code, account_id, amount, status FROM fraud_alert ORDER BY detected_at DESC;"
 
-# 7. (Opcional) Ejecutar la colección de Postman `jconfGuate26` (carpeta
-#    `system-fraud-detector-service`, entorno `jconfGuate26-env`): Health -> Evaluate ->
+# 7. (Opcional) Ejecutar la colección de Postman `serverless-java-quarkus` (carpeta
+#    `system-fraud-detector-service`, entorno `serverless-java-quarkus-env`): Health -> Evaluate ->
 #    Alerts -> Errors  (microservices/system-fraud-detector-service/postman/)
 ```
 

@@ -24,7 +24,7 @@ Microservicio Quarkus que evalúa transacciones de fraude por HTTP (`POST /trans
 | Despliegue | Google Cloud Run (scale-to-zero); acceso HTTP por la URL `*.run.app` del servicio |
 | Imagen | `docker build` con `docker/Dockerfile.jvm` / `docker/Dockerfile.native` |
 | Variantes | jvm y native como servicios independientes (sufijo `-jvm`/`-native`) compartiendo BD; difieren solo en imagen y recursos |
-| Postman | Colección `jconfGuate26` (carpeta `system-fraud-detector-service`) + entorno `jconfGuate26-env` + `bodies/`; solo REST |
+| Postman | Colección `serverless-java-quarkus` (carpeta `system-fraud-detector-service`) + entorno `serverless-java-quarkus-env` + `bodies/`; solo REST |
 
 ## Contrato del evento
 
@@ -65,7 +65,7 @@ Configurables por `@ConfigMapping` (`fraud.rules.*`).
 ## Estructura del repositorio
 
 ```
-jconfGuate26/
+serverless-java-quarkus/
 ├── PLAN.md
 ├── microservices/
 │   └── system-fraud-detector-service/
@@ -152,7 +152,7 @@ esquema lo aplica Flyway externo (`scripts/db/migrate-neon.sh`). La ingesta es H
 3. Reenvío del mismo evento → **200** con `data: []` (sin duplicados).
 4. `GET /alerts` y `PATCH /alerts/{id}/status` → 200.
 5. `GET /q/health/ready` → UP (solo DB).
-6. Postman: colección `jconfGuate26` → carpeta `system-fraud-detector-service` →
+6. Postman: colección `serverless-java-quarkus` → carpeta `system-fraud-detector-service` →
    Health → Evaluate → Alerts → Errors, con `alertId` encadenado.
 7. Logs con `trace_id` del header `traceparent`.
 

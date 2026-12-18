@@ -1,4 +1,4 @@
-# AGENTS.md — jconfGuate26 (repo raíz)
+# AGENTS.md — serverless-java-quarkus (repo raíz)
 
 Repo demo de un único microservicio Quarkus (`system-fraud-detector-service`). Todo el
 código de aplicación vive en `microservices/system-fraud-detector-service/`; el resto
@@ -85,9 +85,9 @@ arquitectura Clean/Hexagonal, decisiones cerradas y comandos Maven.
 
 - **No hay suite de tests automatizados.** La verificación es manual (Postman + curl + SQL).
   El build de imágenes usa `-DskipTests`.
-- Colección Postman **`jconfGuate26`** en `microservices/system-fraud-detector-service/postman/`
+- Colección Postman **`serverless-java-quarkus`** en `microservices/system-fraud-detector-service/postman/`
   (carpeta `system-fraud-detector-service`: Health → Evaluate → Alerts → Errors,
-  encadenando `alertId`; entorno `jconfGuate26-env`).
+  encadenando `alertId`; entorno `serverless-java-quarkus-env`).
 - Verificar alertas evaluando una transacción por HTTP:
   ```bash
   curl -X POST https://<servicio>-<hash>.<region>.run.app/api/v1/system/fraud-detector-service/transactions/evaluate \

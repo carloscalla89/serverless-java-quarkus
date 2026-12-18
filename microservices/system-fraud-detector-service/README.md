@@ -65,8 +65,8 @@ Obligatorios: `eventId`, `transactionId`, `accountId`, `transactionType`, `amoun
 | GET | `/alerts/{id}` | Detalle |
 | PATCH | `/alerts/{id}/status` | Cambiar a `ACKNOWLEDGED` o `DISMISSED` |
 
-Colección `jconfGuate26` (carpeta `system-fraud-detector-service`) y entorno
-`jconfGuate26-env` en `postman/` (ver `postman/README.md`).
+Colección `serverless-java-quarkus` (carpeta `system-fraud-detector-service`) y entorno
+`serverless-java-quarkus-env` en `postman/` (ver `postman/README.md`).
 
 ## Imágenes
 

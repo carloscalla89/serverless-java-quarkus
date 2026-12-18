@@ -41,7 +41,7 @@ GitHub Actions (.github/workflows/cloud-run.yml)
 - [gcloud CLI](https://cloud.google.com/sdk/docs/install) instalado y autenticado.
 - Un **proyecto de GCP** con facturación activa (las cuentas nuevas suelen traer crédito
   de prueba; para esta PoC el coste esperado es ~$0, ver sección de costos).
-- El repositorio en GitHub (`carloscalla89/jconfGuate26`) con permisos de administración
+- El repositorio en GitHub (`carloscalla89/serverless-java-quarkus`) con permisos de administración
   para configurar Secrets/Variables de Actions.
 
 ```bash
@@ -211,7 +211,7 @@ curl -s -X POST "${URL}/api/v1/system/fraud-detector-service/transactions/evalua
 curl -s "${URL}/api/v1/system/fraud-detector-service/alerts?page=1&size=10"
 ```
 
-También puedes usar la colección Postman `jconfGuate26`
+También puedes usar la colección Postman `serverless-java-quarkus`
 (`microservices/system-fraud-detector-service/postman/`) apuntando la variable `baseUrl`
 a la URL de Cloud Run.
 

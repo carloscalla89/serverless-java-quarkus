@@ -1,17 +1,17 @@
-# Postman — jconfGuate26
+# Postman — serverless-java-quarkus
 
 ## Contenido
 
 | Archivo | Uso |
 |---|---|
-| `system-fraud-detector-service.postman_collection.json` | Colección `jconfGuate26` con la carpeta `system-fraud-detector-service` (Health, Evaluate, Alerts, Errors) |
-| `system-fraud-detector-service-env.postman_environment.json` | Entorno `jconfGuate26-env` con `baseUrl` (API del servicio en local o Cloud Run) |
+| `system-fraud-detector-service.postman_collection.json` | Colección `serverless-java-quarkus` con la carpeta `system-fraud-detector-service` (Health, Evaluate, Alerts, Errors) |
+| `system-fraud-detector-service-env.postman_environment.json` | Entorno `serverless-java-quarkus-env` con `baseUrl` (API del servicio en local o Cloud Run) |
 | `bodies/` | Payloads de transacciones usados por `01 - Evaluate` (y fuente de los JSON de ejemplo) |
 
 ## Uso
 
-1. Importar la colección `jconfGuate26` y el entorno en Postman.
-2. Seleccionar el entorno `jconfGuate26-env`.
+1. Importar la colección `serverless-java-quarkus` y el entorno en Postman.
+2. Seleccionar el entorno `serverless-java-quarkus-env`.
 3. Ejecutar las carpetas en orden, dentro de `system-fraud-detector-service`:
    `00 - Health`, `01 - Evaluate`, `02 - Alerts`, `03 - Errors`.
    - `01 - Evaluate` ejecuta `POST /transactions/evaluate`; un pre-request de carpeta

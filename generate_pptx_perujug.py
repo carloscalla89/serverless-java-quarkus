@@ -39,7 +39,7 @@ HEAD_FONT = "Montserrat"
 BODY_FONT = "Inter"
 CODE_FONT = "JetBrains Mono"
 
-REPO_URL = "https://github.com/carloscalla89/jconfGuate26"
+REPO_URL = "https://github.com/carloscalla89/serverless-java-quarkus"
 SPEAKER = "Carlos Alberto Calla Cayllahua"
 
 prs = Presentation()
@@ -587,7 +587,7 @@ s = full_red_slide()
 text(s, 0.9, 1.75, 7.8, 1.9, [{"t": "Serverless Java\nya no duele.", "size": 44, "bold": True, "font": HEAD_FONT, "color": WHITE, "line": 1.0}])
 text(s, 0.9, 3.75, 7.8, 0.4, [{"t": "Quarkus + GraalVM + Cloud Run", "size": 20, "color": WHITE}])
 card(s, 0.9, 4.45, 6.6, 0.78, fill=WHITE, radius=0.2)
-text(s, 0.9, 4.45, 6.6, 0.78, [{"t": "github.com/carloscalla89/jconfGuate26", "size": 15.5, "bold": True, "font": CODE_FONT, "color": PRIMARY_DARK, "align": PP_ALIGN.CENTER}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
+text(s, 0.9, 4.45, 6.6, 0.78, [{"t": "github.com/carloscalla89/serverless-java-quarkus", "size": 15.5, "bold": True, "font": CODE_FONT, "color": PRIMARY_DARK, "align": PP_ALIGN.CENTER}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
 text(s, 0.9, 5.55, 7.0, 0.35, [{"t": SPEAKER, "size": 15, "bold": True, "font": HEAD_FONT, "color": WHITE}])
 text(s, 0.9, 6.0, 7.0, 0.4, [{"t": "¡Gracias, PeruJUG!", "size": 22, "bold": True, "font": HEAD_FONT, "color": WHITE}])
 # Tarjeta QR
@@ -656,7 +656,7 @@ code_block(s, 6.7, 2.45, 5.88, 2.95, [
     ("  system-fraud-detector-service-native \\", CODE_FG),
     ("  --region=us-central1 --limit=100", CODE_FG),
 ], size=10.3, pad_x=0.3, pad_y=0.25)
-text(s, 6.7, 5.6, 5.88, 0.5, [{"t": "Postman: colección jconfGuate26 (carpeta postman/) apuntando baseUrl a la URL de Cloud Run.", "size": 11.5, "color": MUTED, "line": 1.2}])
+text(s, 6.7, 5.6, 5.88, 0.5, [{"t": "Postman: colección serverless-java-quarkus (carpeta postman/) apuntando baseUrl a la URL de Cloud Run.", "size": 11.5, "color": MUTED, "line": 1.2}])
 notes(s, "BACKUP. Mapa rápido del repo y comandos de operación para preguntas de Q&A.")
 
 # ---------------------------------------------------------------------------
