@@ -13,7 +13,8 @@
 # Variables opcionales:
 #   FQDN            (default: descubierto por ARM con GET de la Container App)
 #   AZ_ENDPOINT_URL (default: http://localhost:4577)
-#   SUBSCRIPTION    (default: dev)
+#   SUBSCRIPTION    (default: la suscripción única que expone Floci-AZ, descubierta con
+#                    GET /subscriptions; es la que lee la consola web)
 #   RESOURCE_GROUP  (default: fraud-detector-local)
 set -euo pipefail
 
@@ -30,7 +31,12 @@ case "$VARIANT" in
 esac
 
 AZ_ENDPOINT_URL="${AZ_ENDPOINT_URL:-http://localhost:4577}"
-SUBSCRIPTION="${SUBSCRIPTION:-dev}"
+# Misma suscripción que usan los otros scripts: la única que expone Floci-AZ (la que
+# lee la consola web), descubierta con GET /subscriptions si SUBSCRIPTION no viene fijado.
+SUBSCRIPTION="${SUBSCRIPTION:-$(curl -fsS "$AZ_ENDPOINT_URL/subscriptions?api-version=2022-12-01" 2>/dev/null \
+  | tr -d '\n' | grep -o '"subscriptionId"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 \
+  | sed 's/.*"\([^"]*\)"$/\1/')}"
+SUBSCRIPTION="${SUBSCRIPTION:-00000000-0000-0000-0000-000000000001}"
 RESOURCE_GROUP="${RESOURCE_GROUP:-fraud-detector-local}"
 APP_NAME="system-fraud-detector-service-$VARIANT"
 BASE_PATH="/api/v1/system/fraud-detector-service"

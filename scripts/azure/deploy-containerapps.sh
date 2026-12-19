@@ -31,7 +31,8 @@
 #   ACR_REGISTRY    (default: frauddetectorlocal)
 #   IMAGE_TAG       (default: <variante>)
 #   AZ_ENDPOINT_URL (default: http://localhost:4577)
-#   SUBSCRIPTION    (default: dev)
+#   SUBSCRIPTION    (default: la suscripción única que expone Floci-AZ, descubierta con
+#                    GET /subscriptions; es la que lee la consola web)
 #   RESOURCE_GROUP  (default: fraud-detector-local)
 #   ACA_ENVIRONMENT (default: fraud-detector-local)
 set -euo pipefail
@@ -54,7 +55,13 @@ else
 fi
 
 AZ_ENDPOINT_URL="${AZ_ENDPOINT_URL:-http://localhost:4577}"
-SUBSCRIPTION="${SUBSCRIPTION:-dev}"
+# La consola web de Floci-AZ solo lista los recursos de la suscripción única que expone
+# el emulador (GET /subscriptions): se descubre en lugar de fijar un nombre, si no se
+# pasa SUBSCRIPTION en el entorno.
+SUBSCRIPTION="${SUBSCRIPTION:-$(curl -fsS "$AZ_ENDPOINT_URL/subscriptions?api-version=2022-12-01" 2>/dev/null \
+  | tr -d '\n' | grep -o '"subscriptionId"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 \
+  | sed 's/.*"\([^"]*\)"$/\1/')}"
+SUBSCRIPTION="${SUBSCRIPTION:-00000000-0000-0000-0000-000000000001}"
 RESOURCE_GROUP="${RESOURCE_GROUP:-fraud-detector-local}"
 ACA_ENVIRONMENT="${ACA_ENVIRONMENT:-fraud-detector-local}"
 REGISTRY_NAME="${ACR_REGISTRY:-frauddetectorlocal}"
