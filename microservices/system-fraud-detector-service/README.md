@@ -8,13 +8,31 @@ en plataformas serverless con scale-to-zero (**Google Cloud Run**).
 > La ingesta por Kafka se retiró del servicio: es puramente request-driven y la base de
 > datos es Neon (PostgreSQL serverless).
 
+Es un **detector de fraude transaccional en tiempo real**: cada transacción autorizada
+que llega se pasa por el motor de reglas y, si alguna se cumple, se **genera y persiste
+una alerta** en PostgreSQL. Un analista consulta después esas alertas y las gestiona
+(revisar, confirmar, descartar). No consume Kafka ni hace streaming: la evaluación es
+on-demand por petición.
+
 ## Reglas de negocio
 
-| Código | Condición | Severidad |
-|---|---|---|
-| `HIGH_AMOUNT` | `amount > fraud.rules.high-amount.threshold` (default 5000 USD) | HIGH |
-| `INTERNATIONAL_TRANSFER` | `TRANSFER` con `originCountry != destinationCountry` | MEDIUM |
-| `RAPID_SUCCESSION` (opcional) | ≥ N alertas de la misma cuenta en X minutos | HIGH |
+Cada regla es un componente del dominio (`FraudRule`) que recibe el evento y devuelve un
+match opcional con código, severidad y mensaje; se activan y parametrizan por
+configuración (`fraud.rules.*` en `application.properties`):
+
+| Regla | Dispara cuando | Severidad | Configuración (default) |
+|---|---|---|---|
+| `HIGH_AMOUNT` | El `amount` de la transacción **supera el umbral** (movimiento inusualmente grande, p. ej. $6500 en una cuenta cuyo patrón normal son cientos). | **HIGH** | `high-amount.enabled=true`, `threshold=5000`, `currency=USD` (la moneda es referencial: el umbral se compara sobre el monto sin conversión de divisa) |
+| `INTERNATIONAL_TRANSFER` | La transacción es tipo `TRANSFER` **y el país de origen ≠ país de destino** (patrón clásico de cuenta comprometida sacando fondos al extranjero, p. ej. GT→US). | **MEDIUM** | `international-transfer.enabled=true`, `home-country=GT` (país local, reservado para reglas futuras) |
+| `RAPID_SUCCESSION` | La **misma cuenta acumula ≥ 3 alertas en los últimos 10 minutos**: no mira la transacción en sí sino el historial reciente (ráfagas de actividad sospechosa). Consulta las alertas previas vía una función inyectada para que el dominio no dependa del puerto de persistencia. | **HIGH** | `velocity.enabled=false` (desactivada por defecto), `max-alerts=3`, `window-minutes=10` |
+
+Un ejemplo compuesto: una transferencia de **$6500 de GT→US** dispara las dos reglas
+activas y el `POST /transactions/evaluate` responde **201** con ambas alertas
+(`HIGH_AMOUNT` + `INTERNATIONAL_TRANSFER`) para la misma transacción.
+
+**Idempotencia**: reenviar el mismo `eventId` no duplica alertas
+(`UNIQUE (event_id, rule_code)` en la tabla `fraud_alert`): responde **200** con
+`data.alerts: []`. Esto hace seguro el retry desde el cliente.
 
 ## Desarrollo local
 
@@ -56,14 +74,15 @@ API: `http://localhost:8080/api/v1/system/fraud-detector-service`
 Obligatorios: `eventId`, `transactionId`, `accountId`, `transactionType`, `amount > 0`,
 `currency`, `occurredAt`. Una transacción inválida devuelve **400** con `ErrorResponseDto`.
 
-## API REST
+## API REST (funcionalmente)
 
-| Método | Ruta | Descripción |
+| Método | Ruta | Para qué sirve |
 |---|---|---|
-| POST | `/transactions/evaluate` | Evalúa la transacción: **201** con alertas nuevas, **200** si no hay fraude; `data = { eventId, transactionId, alerts }` (alertas delgadas) |
-| GET | `/alerts?page=1&size=10&status=OPEN&accountId=` | Listado paginado |
-| GET | `/alerts/{id}` | Detalle |
-| PATCH | `/alerts/{id}/status` | Cambiar a `ACKNOWLEDGED` o `DISMISSED` |
+| POST | `/transactions/evaluate` | **El corazón del servicio.** Recibe el evento de la transacción (monto, cuenta, tipo, países, canal...), evalúa todas las reglas activas y persiste las alertas resultantes. **201** con las alertas nuevas si detectó fraude; **200** con `alerts: []` si la transacción es limpia; **400** con `ErrorResponseDto` si el body es inválido. `data = { eventId, transactionId, alerts }` (alertas delgadas). |
+| GET | `/alerts?page=1&size=10&status=OPEN&accountId=` | Bandeja de entrada del analista: listado paginado de alertas, filtrable por estado (`OPEN`, `ACKNOWLEDGED`, `DISMISSED`) y por cuenta. |
+| GET | `/alerts/{id}` | Detalle de una alerta: regla que la disparó, severidad, monto, países y mensaje descriptivo. |
+| PATCH | `/alerts/{id}/status` | Ciclo de vida de la alerta: de `OPEN` a `ACKNOWLEDGED` (fraude confirmado/en revisión) o `DISMISSED` (falso positivo). |
+| GET | `/q/health/ready` · `/q/health/live` | Salud de Quarkus; la readiness se usa como startup probe en los despliegues (Cloud Run, ECS, Container Apps). |
 
 Colección `serverless-java-quarkus` (carpeta `system-fraud-detector-service`) y entorno
 `serverless-java-quarkus-env` en `postman/` (ver `postman/README.md`).
