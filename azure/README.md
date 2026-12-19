@@ -102,7 +102,8 @@ done
 
 Todos aceptan la variante `[jvm|native]` como primer argumento (default: `native`) y hablan
 con el plano ARM por **curl directo** (`AZ_ENDPOINT_URL`, default `http://localhost:4577`;
-`SUBSCRIPTION` default `dev`; `RESOURCE_GROUP` default `fraud-detector-local`):
+`SUBSCRIPTION` default: la suscripción única que expone Floci-AZ, descubierta con
+`GET /subscriptions`; `RESOURCE_GROUP` default `fraud-detector-local`):
 
 | Script | Qué hace |
 |---|---|
@@ -149,11 +150,11 @@ secretos de la Container App. Cada redeploy genera una revisión nueva
 
 ```bash
 # Estado de una Container App (sustituye native por jvm para la otra variante)
-curl -s "http://localhost:4577/subscriptions/dev/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native?api-version=2025-07-01" \
+curl -s "http://localhost:4577/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native?api-version=2025-07-01" \
   | python -m json.tool
 
 # Revisiones y su estado
-curl -s "http://localhost:4577/subscriptions/dev/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native/revisions?api-version=2025-07-01" \
+curl -s "http://localhost:4577/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native/revisions?api-version=2025-07-01" \
   | python -m json.tool
 
 # Réplicas levantadas por Floci-AZ (nombres derivados del app/revision)
@@ -169,6 +170,14 @@ docker logs $(docker ps -qf "name=floci-az") 2>&1 | tail -50
   del repo ya lo resuelve con `FLOCI_AZ_UI_PORT=4501` (no hay que publicarlo en `ports:`);
   si usas tu propio compose, añade esa variable y recrea el contenedor. La API (`4577`)
   no se ve afectada: solo la consola web.
+- **La consola web no lista las Container Apps (ni el ACR) aunque existan y respondan**:
+  la UI lee la suscripción única que expone Floci-AZ (`GET /subscriptions` →
+  `00000000-0000-0000-0000-000000000001`). Si los recursos se crearon bajo otra
+  suscripción (p. ej. `dev`, el literal del ejemplo de la doc de Floci), la consola los
+  ve como vacíos. Los scripts del repo descubren la suscripción del emulador por defecto
+  (overridable con `SUBSCRIPTION=...`). Para recursos creados antes del fix: bórralos y
+  redespliega bajo la suscripción correcta; el nombre del registro ACR es DNS global en
+  Floci-AZ, así que hay que borrar el antiguo antes de recrearlo.
 - **`curl -H "Host: <fqdn>" http://localhost:4577/...` no responde o da 404**: verifica
   que el FQDN sea exactamente el de la app (lo imprime `deploy-containerapps.sh`), que
   Floci-AZ esté en 4577 y que `FLOCI_AZ_SERVICES_CONTAINER_APPS_MOCKED=false`. En modo
@@ -195,9 +204,9 @@ docker logs $(docker ps -qf "name=floci-az") 2>&1 | tail -50
 - **Limpieza** (por variante; repite para `jvm` si aplica):
 
   ```bash
-  curl -X DELETE "http://localhost:4577/subscriptions/dev/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native?api-version=2025-07-01"
-  curl -X DELETE "http://localhost:4577/subscriptions/dev/resourceGroups/fraud-detector-local/providers/Microsoft.App/managedEnvironments/fraud-detector-local?api-version=2025-07-01"
-  curl -X DELETE "http://localhost:4577/subscriptions/dev/resourceGroups/fraud-detector-local/providers/Microsoft.ContainerRegistry/registries/frauddetectorlocal?api-version=2023-07-01"
+  curl -X DELETE "http://localhost:4577/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native?api-version=2025-07-01"
+  curl -X DELETE "http://localhost:4577/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/fraud-detector-local/providers/Microsoft.App/managedEnvironments/fraud-detector-local?api-version=2025-07-01"
+  curl -X DELETE "http://localhost:4577/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/fraud-detector-local/providers/Microsoft.ContainerRegistry/registries/frauddetectorlocal?api-version=2023-07-01"
   ```
 
 > Este flujo es solo para el emulador local (Floci-AZ). En Azure real necesitarías,
