@@ -85,6 +85,42 @@ bash scripts/azure/smoke-test.sh native
 bash scripts/azure/smoke-test.sh jvm
 ```
 
+### Headers `Host` para llamar a cada variante
+
+El ingress de Floci-AZ enruta por FQDN, no por puerto: todas las llamadas van a
+`http://localhost:4577` **con el header `Host` de la variante** que quieras atacar:
+
+| Variante | Header `Host` |
+|---|---|
+| native | `Host: system-fraud-detector-service-native.fraud-detector-local.f76528e8113a368b81dec828cafcb5f3.azurecontainerapps.io` |
+| jvm | `Host: system-fraud-detector-service-jvm.fraud-detector-local.f76528e8113a368b81dec828cafcb5f3.azurecontainerapps.io` |
+
+```bash
+# native: salud (el primer request despierta la réplica: minReplicas=0)
+curl -H "Host: system-fraud-detector-service-native.fraud-detector-local.f76528e8113a368b81dec828cafcb5f3.azurecontainerapps.io" \
+  http://localhost:4577/api/v1/system/fraud-detector-service/q/health/ready
+
+# jvm: evaluar una transacción
+curl -X POST \
+  -H "Host: system-fraud-detector-service-jvm.fraud-detector-local.f76528e8113a368b81dec828cafcb5f3.azurecontainerapps.io" \
+  -H "Content-Type: application/json" \
+  --data @microservices/system-fraud-detector-service/postman/bodies/event-high-amount.json \
+  http://localhost:4577/api/v1/system/fraud-detector-service/transactions/evaluate
+```
+
+El hash del FQDN (`f76528e8...`) deriva de la suscripción del emulador: si borras el
+estado (`azure/data/`) o cambias de suscripción, cambia. El `deploy-containerapps.sh` lo
+imprime al final, o se re-obtiene por ARM (sustituye `-native` por `-jvm`):
+
+```bash
+curl -s "http://localhost:4577/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/fraud-detector-local/providers/Microsoft.App/containerApps/system-fraud-detector-service-native?api-version=2025-07-01" \
+  | tr -d '\n' | sed -n 's/.*"fqdn"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+```
+
+Alternativa sin header en cada llamada: añade los FQDN al archivo `hosts` apuntando a
+`127.0.0.1` y llama a `http://<fqdn>:4577/...`; en Postman, define el FQDN como variable
+de entorno y ponlo como header `Host` a nivel de colección.
+
 Detalle, recursos emulados y troubleshooting en [azure/README.md](azure/README.md); scripts
 en `scripts/azure/` (ver [scripts/README.md](scripts/README.md)).
 
